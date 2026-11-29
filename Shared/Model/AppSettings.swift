@@ -19,9 +19,11 @@ enum AppSettings {
     /// Display-only. Missing key is off. A separate key from the retired "No sidecar" switch.
     static let ignoreBmSampleKey = "debugIgnoreBmSample"
     static let exportOutroLogoKey = "debugExportOutroLogo"
+    static let limitProjectSlotsKey = "debugLimitProjectSlots"
     #endif
 
     static let defaultExportOutroSeconds = 3
+    static let defaultMaxProjectSlots = 6
     static let defaultSkeletonColorRGB = 0xFF7100
 
     /// Show gray skeleton of the previous frame in the scene editor. Missing key defaults to `true`.
@@ -210,9 +212,16 @@ enum AppSettings {
         get { UserDefaults.standard.bool(forKey: exportOutroLogoKey) }
         set { UserDefaults.standard.set(newValue, forKey: exportOutroLogoKey) }
     }
+
+    /// DEBUG: cap user-saved projects at `defaultMaxProjectSlots` (demos excluded). Missing key stays off.
+    static var limitProjectSlots: Bool {
+        get { UserDefaults.standard.bool(forKey: limitProjectSlotsKey) }
+        set { UserDefaults.standard.set(newValue, forKey: limitProjectSlotsKey) }
+    }
     #else
     static let ignoreBmSample = false
     static let exportOutroLogo = false
+    static let limitProjectSlots = false
     #endif
 
     static func boot() {

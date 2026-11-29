@@ -11,6 +11,7 @@ final class SceneOpener: ObservableObject {
         var assets: UnitAssets
         var backgrounds: BackgroundAssets
         var tutorial: Bool
+        var savedName: String?
     }
 
     @Published private(set) var loadingName: String?
@@ -19,6 +20,7 @@ final class SceneOpener: ObservableObject {
     func open(
         _ displayName: String,
         tutorial: Bool = false,
+        savedName: String? = nil,
         load: @escaping () throws -> (StickmanScene, UnitAssets, BackgroundAssets)
     ) {
         guard loadingName == nil, opened == nil else { return }
@@ -27,7 +29,13 @@ final class SceneOpener: ObservableObject {
             do {
                 let built = try load()
                 DispatchQueue.main.async {
-                    self?.opened = Loaded(scene: built.0, assets: built.1, backgrounds: built.2, tutorial: tutorial)
+                    self?.opened = Loaded(
+                        scene: built.0,
+                        assets: built.1,
+                        backgrounds: built.2,
+                        tutorial: tutorial,
+                        savedName: savedName
+                    )
                     self?.loadingName = nil
                 }
             } catch {
@@ -100,7 +108,8 @@ private struct SceneEditorDestination: ViewModifier {
                     scene: opened.scene,
                     assets: opened.assets,
                     backgrounds: opened.backgrounds,
-                    tutorial: opened.tutorial
+                    tutorial: opened.tutorial,
+                    initialSavedName: opened.savedName
                 )
             } else {
                 ProgressView()

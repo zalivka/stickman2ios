@@ -95,7 +95,7 @@ private struct ManifestBootView: View {
         .task {
             BootLog.say("ManifestBootView.task start")
             AssetTemplates.prepare()
-            DemoSeeder.copyIfNeeded()
+            DemoSeeder.removeSeeded()
             CustomsSeeder.removeSeeded()
             _ = await Manifest.shared.awaitBootReload()
             _ = await Manifest.shared.requestReloadCustomPack()

@@ -1,4 +1,5 @@
 import BonePaper
+import Kingfisher
 import SwiftUI
 import UIKit
 
@@ -70,6 +71,8 @@ struct SceneEditorScreen: View {
     @State private var scaleStartByFrame: [Int: [String: CGFloat]] = [:]
     @State private var stretchHold = false
     @State private var showingSave = false
+    @State private var showingSlotsFullAlert = false
+    @State private var showingPaywall = false
     @State private var saveName = ""
     @State private var saveError = ""
     @State private var lastSavedName: String?
@@ -114,7 +117,8 @@ struct SceneEditorScreen: View {
         scene: StickmanScene,
         assets: UnitAssets,
         backgrounds: BackgroundAssets = BackgroundAssets(),
-        tutorial: Bool = false
+        tutorial: Bool = false,
+        initialSavedName: String? = nil
     ) {
         _scene = State(initialValue: scene)
         _assets = State(initialValue: assets)
@@ -137,6 +141,7 @@ struct SceneEditorScreen: View {
             )
         }
         _selectedUnitName = State(initialValue: nil)
+        _lastSavedName = State(initialValue: initialSavedName)
         _savedSceneSnapshot = State(initialValue: scene)
         _tutorialStep = State(initialValue: tutorial ? .move : nil)
     }
@@ -570,6 +575,17 @@ struct SceneEditorScreen: View {
                 onCancel: cancelSave,
                 onSave: confirmSave
             )
+        }
+        .sheet(isPresented: $showingPaywall) {
+            PaywallSheet()
+        }
+        .alert("Need More Space?", isPresented: $showingSlotsFullAlert) {
+            Button("Upgrade to Pro") {
+                showingPaywall = true
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You've reached the limit of \(AppSettings.defaultMaxProjectSlots) saved cartoons. Upgrade to Pro to save more cartoons, or override one of your recent cartoons.")
         }
         .alert(leaveAlertTitle, isPresented: $showingLeaveAlert) {
             Button("Save") { saveFromLeave() }
@@ -2020,6 +2036,12 @@ struct SceneEditorScreen: View {
             saveError = "Illegal symbols"
             return
         }
+        if AppSettings.limitProjectSlots && !SavedScenes.canSave(name: saveName) {
+            showingSave = false
+            dismissAfterSave = false
+            showingSlotsFullAlert = true
+            return
+        }
         do {
             let saved = try SceneSaver.save(
                 scene: scene,
@@ -2030,6 +2052,7 @@ struct SceneEditorScreen: View {
             lastSavedName = saved
             savedSceneSnapshot = scene
             Analytics.event("scene_saved")
+            NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
             showingSave = false
             if dismissAfterSave {
                 dismissAfterSave = false
@@ -2519,6 +2542,9 @@ private struct SaveProjectSheet: View {
     var onCancel: () -> Void
     var onSave: () -> Void
 
+    @State private var recentItems: [SavedScenes.Item] = []
+    @State private var overrideTarget: SavedScenes.Item?
+
     var body: some View {
         VStack(spacing: 0) {
             topPanel
@@ -2545,6 +2571,27 @@ private struct SaveProjectSheet: View {
                             .font(.system(size: 16))
                             .foregroundStyle(.red)
                     }
+                    if !recentItems.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Or override recent")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(SkeletonChrome.toolLabel)
+                                .textCase(.uppercase)
+                            HStack(spacing: 10) {
+                                ForEach(recentItems) { item in
+                                    Button {
+                                        overrideTarget = item
+                                    } label: {
+                                        recentSceneTile(item)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("save_recent_\(item.name)")
+                                }
+                                Spacer(minLength: 0)
+                            }
+                        }
+                        .padding(.top, 4)
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 18)
@@ -2553,9 +2600,59 @@ private struct SaveProjectSheet: View {
             }
         }
         .background(SkeletonChrome.pane.ignoresSafeArea())
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(SkeletonChrome.pane)
+        .onAppear {
+            recentItems = Array(SavedScenes.collectSaved().prefix(3))
+        }
+        .alert(
+            "Override?",
+            isPresented: Binding(
+                get: { overrideTarget != nil },
+                set: { if !$0 { overrideTarget = nil } }
+            )
+        ) {
+            Button("Override", role: .destructive) {
+                if let item = overrideTarget {
+                    overrideTarget = nil
+                    error = ""
+                    name = item.name
+                    onSave()
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                overrideTarget = nil
+            }
+        } message: {
+            Text("Replace “\(overrideTarget?.name ?? "")” with this cartoon?")
+        }
+    }
+
+    private func recentSceneTile(_ item: SavedScenes.Item) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            KFImage.dataProvider(SavedSceneThumbProvider(item: item))
+                .fade(duration: 0.2)
+                .cancelOnDisappear(true)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 160, height: 64)
+                .clipped()
+            Text(item.name)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .padding(5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(red: 34 / 255, green: 34 / 255, blue: 34 / 255).opacity(0x55 / 255))
+        }
+        .frame(width: 160, height: 64)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(Color.white.opacity(0.2), lineWidth: 1)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private var topPanel: some View {

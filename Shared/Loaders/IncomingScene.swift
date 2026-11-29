@@ -8,6 +8,7 @@ extension Notification.Name {
 enum IncomingScene {
     enum Failure: Error, CustomStringConvertible {
         case notAScene
+        case slotLimitReached(Int)
         case readFailed(Error)
         case writeFailed(Error)
 
@@ -15,6 +16,8 @@ enum IncomingScene {
             switch self {
             case .notAScene:
                 return "This file is not a scene. It has no model.xml."
+            case .slotLimitReached(let maxSlots):
+                return "Free version is limited to \(maxSlots) saved projects. Delete a scene or upgrade to Pro."
             case .readFailed(let error):
                 return "Could not read the scene: \(error.localizedDescription)"
             case .writeFailed(let error):
@@ -46,6 +49,9 @@ enum IncomingScene {
             throw Failure.notAScene
         }
         let name = SceneSaver.incomingName(from: zip)
+        if AppSettings.limitProjectSlots && !SavedScenes.canSave(name: name) {
+            throw Failure.slotLimitReached(AppSettings.defaultMaxProjectSlots)
+        }
         let dir = SceneSaver.savedDirectory()
         let fm = FileManager.default
         do {

@@ -6,7 +6,8 @@ enum SavedScenes {
         var name: String
         var url: URL
         var mtime: TimeInterval
-        var cacheKey: String { "saved:\(url.path)|\(mtime)" }
+        var isDemo: Bool = false
+        var cacheKey: String { "\(isDemo ? "demo" : "saved"):\(url.path)|\(mtime)" }
     }
 
     static func collect() -> [Item] {
@@ -29,7 +30,25 @@ enum SavedScenes {
         } catch {
             return []
         }
-        return items(from: urls.filter { $0.pathExtension.lowercased() == SceneSaver.ext })
+        return items(from: urls.filter { $0.pathExtension.lowercased() == SceneSaver.ext }, isDemo: false)
+    }
+
+    static func collectDemos() -> [Item] {
+        guard let urls = Bundle.main.urls(forResourcesWithExtension: SceneSaver.ext, subdirectory: "demo") else {
+            return []
+        }
+        return items(from: urls, isDemo: true).sorted { $0.name < $1.name }
+    }
+
+    /// True when saving `rawName` will overwrite an existing file in `savedDirectory()` or when
+    /// the current count of saved scenes is strictly below `maxSlots`.
+    static func canSave(name rawName: String, maxSlots: Int = AppSettings.defaultMaxProjectSlots) -> Bool {
+        let normalized = rawName.replacingOccurrences(of: " ", with: "_")
+        let dest = SceneSaver.savedDirectory().appendingPathComponent("\(normalized).\(SceneSaver.ext)")
+        if FileManager.default.fileExists(atPath: dest.path) {
+            return true
+        }
+        return collectSaved().count < maxSlots
     }
 
     /// A scene stays in the grid only when its archive has model.xml and a readable thumbnail.
@@ -51,7 +70,7 @@ enum SavedScenes {
         return (try? ZipStore.dataThrowing(named: thumbName, in: zip)) != nil
     }
 
-    private static func items(from urls: [URL]) -> [Item] {
+    private static func items(from urls: [URL], isDemo: Bool) -> [Item] {
         let items = urls.compactMap { url -> Item? in
             let name = url.deletingPathExtension().lastPathComponent
             if name.hasPrefix("~") || name.hasPrefix("best_") {
@@ -63,7 +82,7 @@ enum SavedScenes {
             let mtime = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
                 .contentModificationDate?
                 .timeIntervalSince1970 ?? 0
-            return Item(name: name, url: url, mtime: mtime)
+            return Item(name: name, url: url, mtime: mtime, isDemo: isDemo)
         }
         return items.sorted {
             if $0.mtime != $1.mtime {

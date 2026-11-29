@@ -13,6 +13,8 @@ struct AppSettingsSheet: View {
     #if DEBUG
     @State private var ignoreBmSample: Bool
     @State private var exportOutroLogo: Bool
+    @State private var limitProjectSlots: Bool
+    @State private var showingPaywall = false
     #endif
     /// When set, a DEBUG-only Tutorial button discards the current scene and
     /// replays the intro. Nil (e.g. item editor) hides the button entirely.
@@ -24,6 +26,7 @@ struct AppSettingsSheet: View {
         #if DEBUG
         _ignoreBmSample = State(initialValue: AppSettings.ignoreBmSample)
         _exportOutroLogo = State(initialValue: AppSettings.exportOutroLogo)
+        _limitProjectSlots = State(initialValue: AppSettings.limitProjectSlots)
         #endif
         self.onTutorial = onTutorial
     }
@@ -57,6 +60,11 @@ struct AppSettingsSheet: View {
             allowsMultipleSelection: false,
             onCompletion: handleFileImport
         )
+        #if DEBUG
+        .sheet(isPresented: $showingPaywall) {
+            PaywallSheet()
+        }
+        #endif
     }
 
     private var topPanel: some View {
@@ -107,6 +115,7 @@ struct AppSettingsSheet: View {
             #if DEBUG
             AppSettings.ignoreBmSample = ignoreBmSample
             AppSettings.exportOutroLogo = exportOutroLogo
+            AppSettings.limitProjectSlots = limitProjectSlots
             #endif
             dismiss()
         } label: {
@@ -132,6 +141,8 @@ struct AppSettingsSheet: View {
                     .textCase(.uppercase)
                 ignoreBmSampleCard
                 exportOutroLogoCard
+                limitProjectSlotsCard
+                paywallCard
                 if onTutorial != nil {
                     tutorialCard
                 }
@@ -379,8 +390,6 @@ struct AppSettingsSheet: View {
         .accessibilityAddTraits(ignoreBmSample ? [.isSelected] : [])
     }
 
-    /// DEBUG only: discards the current scene and replays the intro tutorial.
-    /// Visible only when the presenter supplies `onTutorial` (scene editor).
     private var exportOutroLogoCard: some View {
         Button {
             exportOutroLogo.toggle()
@@ -415,12 +424,82 @@ struct AppSettingsSheet: View {
         .accessibilityAddTraits(exportOutroLogo ? [.isSelected] : [])
     }
 
+    private var limitProjectSlotsCard: some View {
+        Button {
+            limitProjectSlots.toggle()
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
+                Circle()
+                    .fill(Color.orange)
+                    .frame(width: 18, height: 18)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Limit project slots")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text("Cap saved scenes at \(AppSettings.defaultMaxProjectSlots) (demos excluded)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.white.opacity(0.55))
+                }
+                Spacer(minLength: 8)
+                Image(systemName: limitProjectSlots ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 22, weight: .regular))
+                    .foregroundStyle(.white)
+            }
+            .padding(.vertical, 14)
+            .padding(.horizontal, 16)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(limitProjectSlots ? Color.white.opacity(0.12) : Color.white.opacity(0.05))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Limit project slots")
+        .accessibilityAddTraits(limitProjectSlots ? [.isSelected] : [])
+    }
+
+    private var paywallCard: some View {
+        Button {
+            showingPaywall = true
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
+                Circle()
+                    .fill(Color.orange)
+                    .frame(width: 18, height: 18)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Show Paywall (Dummy)")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text("Preview $9.99 one-time Pro upgrade sheet")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.white.opacity(0.55))
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+            .padding(.vertical, 14)
+            .padding(.horizontal, 16)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.white.opacity(0.05))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Show Paywall (Dummy)")
+    }
+
+    /// DEBUG only: discards the current scene and replays the intro tutorial.
+    /// Visible only when the presenter supplies `onTutorial` (scene editor).
     private var tutorialCard: some View {
         Button {
             AppSettings.showOnionSkeleton = showOnionSkeleton
             AppSettings.skeletonColorRGB = skeletonColorRGB
             AppSettings.ignoreBmSample = ignoreBmSample
             AppSettings.exportOutroLogo = exportOutroLogo
+            AppSettings.limitProjectSlots = limitProjectSlots
             onTutorial?()
             dismiss()
         } label: {

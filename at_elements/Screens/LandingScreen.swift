@@ -98,6 +98,7 @@ private struct MakePane: View {
     @State private var openRoad = false
     @State private var openShip = false
     @State private var openDraw = false
+    @State private var openPaywall = false
     #endif
 
     var body: some View {
@@ -120,6 +121,7 @@ private struct MakePane: View {
                     Button("DEBUG: road loop") { openRoad = true }
                     Button("DEBUG: ship") { openShip = true }
                     Button("DEBUG: JUST DRAW") { openDraw = true }
+                    Button("DEBUG: paywall") { openPaywall = true }
                     Button("DEBUG: tutorial") {
                         openTutorial()
                     }
@@ -230,6 +232,9 @@ private struct MakePane: View {
                 BonePaperScreen(
                     sheet: BonePaperSheet(width: 640, height: 480, paper: .white)
                 )
+            }
+            .sheet(isPresented: $openPaywall) {
+                PaywallSheet()
             }
             #endif
         }
