@@ -428,18 +428,20 @@ nonisolated enum ZipStore {
         let extraLen = Int(try zip.u16(localOffset + 28))
         let dataStart = localOffset + 30 + nameLen + extraLen
         let dataEnd = dataStart + compressed
-        if dataStart < 0 || dataEnd > zip.count {
+        if compressed < 0 || dataStart < 0 || dataEnd > zip.count {
             throw ZipError(message: "ItemLoader zip entry data out of range")
         }
-        let packed = zip.subdata(in: dataStart..<dataEnd)
         switch method {
         case store:
-            if packed.count != uncompressed {
-                throw ZipError(message: "ItemLoader stored entry size \(packed.count) != \(uncompressed)")
+            if compressed != uncompressed {
+                throw ZipError(message: "ItemLoader stored entry size \(compressed) != \(uncompressed)")
             }
-            return packed.withUnsafeBytes { Data($0) }
+            return zip.withUnsafeBytes { raw in
+                guard let base = raw.baseAddress else { return Data() }
+                return Data(bytes: base.advanced(by: dataStart), count: compressed)
+            }
         case deflate:
-            return try inflate(packed, uncompressedSize: uncompressed)
+            return try inflate(zip, offset: dataStart, compressedSize: compressed, uncompressedSize: uncompressed)
         default:
             throw ZipError(message: "ItemLoader zip method \(method) is not STORE or DEFLATE")
         }
@@ -456,23 +458,29 @@ nonisolated enum ZipStore {
         return nil
     }
 
-    private static func inflate(_ packed: Data, uncompressedSize: Int) throws -> Data {
+    private static func inflate(
+        _ zip: Data,
+        offset: Int,
+        compressedSize: Int,
+        uncompressedSize: Int
+    ) throws -> Data {
         if uncompressedSize <= 0 {
             throw ZipError(message: "ItemLoader deflate uncompressed size \(uncompressedSize)")
         }
         if uncompressedSize > maxEntryUncompressed {
             throw ZipError(message: "ZipStore deflate uncompressed size \(uncompressedSize)")
         }
-        var dest = [UInt8](repeating: 0, count: uncompressedSize)
-        let written = packed.withUnsafeBytes { src -> Int in
-            guard let srcBase = src.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+        var dest = Data(count: uncompressedSize)
+        let written = zip.withUnsafeBytes { src -> Int in
+            guard let srcRaw = src.baseAddress else { return 0 }
+            let srcBase = srcRaw.advanced(by: offset).assumingMemoryBound(to: UInt8.self)
             return dest.withUnsafeMutableBytes { dst in
                 guard let dstBase = dst.bindMemory(to: UInt8.self).baseAddress else { return 0 }
                 return compression_decode_buffer(
                     dstBase,
                     uncompressedSize,
                     srcBase,
-                    packed.count,
+                    compressedSize,
                     nil,
                     COMPRESSION_ZLIB
                 )
@@ -481,7 +489,7 @@ nonisolated enum ZipStore {
         if written != uncompressedSize {
             throw ZipError(message: "ItemLoader deflate wrote \(written) expected \(uncompressedSize)")
         }
-        return Data(dest)
+        return dest
     }
 }
 

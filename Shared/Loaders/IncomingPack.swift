@@ -23,7 +23,7 @@ nonisolated enum IncomingPack {
         var label = url.lastPathComponent
         do {
             let pack = try install(url, label: &label)
-            _ = await Manifest.shared.requestReload()
+            _ = await Manifest.shared.requestReloadPack(pack.name)
             guard Manifest.shared.pack(named: pack.name) != nil else {
                 throw Failure.rejected("Could not install \(pack.name): the pack did not load")
             }
@@ -52,19 +52,19 @@ nonisolated enum IncomingPack {
         }
         let zip: Data
         do {
-            zip = try Data(contentsOf: url)
+            zip = try Data(contentsOf: url, options: .mappedIfSafe)
         } catch {
             throw ZipError(message: "could not read the file: \(error)")
         }
         if !ZipStore.isArchive(zip) {
             throw ZipError(message: "this file is not a zip")
         }
-        let names = try ZipStore.namesThrowing(in: zip)
-        if !names.contains("meta.txt") {
+        let index = try ZipStore.indexThrowing(in: zip)
+        if !index.contains("meta.txt") {
             throw ZipError(message: "missing meta.txt")
         }
         let meta = try PackMeta.parse(
-            ZipStore.dataThrowing(named: "meta.txt", in: zip),
+            index.dataThrowing(named: "meta.txt"),
             source: "\(label)/meta.txt"
         )
         label = meta.mSysName
@@ -74,7 +74,7 @@ nonisolated enum IncomingPack {
         if InstalledPacks.isBundledName(meta.mSysName) {
             throw ZipError(message: "that pack is already in the app")
         }
-        let pack = try Manifest.validateUserPack(zip: zip, packName: meta.mSysName)
+        let pack = try Manifest.validateUserPack(index: index, packName: meta.mSysName)
         try commit(zip, sysName: meta.mSysName)
         return pack
     }
@@ -93,8 +93,9 @@ nonisolated enum IncomingPack {
         let backup = dir.appendingPathComponent("\(sysName).\(InstalledPacks.ext).bak")
         do {
             try zip.write(to: temp, options: .atomic)
-            let written = try Data(contentsOf: temp)
-            _ = try Manifest.validateUserPack(zip: written, packName: sysName)
+            let written = try InstalledPacks.read(temp, packName: sysName)
+            let writtenIndex = try ZipStore.indexThrowing(in: written)
+            _ = try Manifest.parsePack(index: writtenIndex, packName: sysName)
         } catch {
             try? fm.removeItem(at: temp)
             throw error
@@ -114,7 +115,7 @@ nonisolated enum IncomingPack {
         do {
             try fm.moveItem(at: temp, to: dest)
             let final = try InstalledPacks.read(dest, packName: sysName)
-            _ = try Manifest.validateUserPack(zip: final, packName: sysName)
+            _ = try ZipStore.indexThrowing(in: final)
             if hadPrevious {
                 try? fm.removeItem(at: backup)
             }

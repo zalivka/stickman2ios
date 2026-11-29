@@ -117,32 +117,36 @@ nonisolated final class Manifest: @unchecked Sendable {
         var loaded: [String: Pack] = [:]
         var archives: [String: ZipStore.Index] = [:]
         for url in urls {
-            let name = url.deletingPathExtension().lastPathComponent
-            print("manifest: obtaining \(name)")
-            let start = ProcessInfo.processInfo.systemUptime
-            let (pack, index) = obtainBundlePack(url)
-            loaded[name] = pack
-            archives[name] = index
-            let ms = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
-            BootLog.say("obtain \(name) \(ms)ms items=\(loaded[name]!.items.count)")
+            autoreleasepool {
+                let name = url.deletingPathExtension().lastPathComponent
+                print("manifest: obtaining \(name)")
+                let start = ProcessInfo.processInfo.systemUptime
+                let (pack, index) = obtainBundlePack(url)
+                loaded[name] = pack
+                archives[name] = index
+                let ms = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
+                BootLog.say("obtain \(name) \(ms)ms items=\(loaded[name]!.items.count)")
+            }
         }
         var userPacks = Set<String>()
         var failed: [String] = []
         for url in InstalledPacks.archives() {
-            let name = url.deletingPathExtension().lastPathComponent
-            if loaded[name] != nil {
-                print("manifest: skipping user pack \(name), bundled name")
-                continue
-            }
-            print("manifest: obtaining user \(name)")
-            do {
-                let (pack, index) = try obtainUserPack(url)
-                loaded[name] = pack
-                archives[name] = index
-                userPacks.insert(name)
-            } catch {
-                print("manifest: skipping user pack \(name): \(error)")
-                failed.append(name)
+            autoreleasepool {
+                let name = url.deletingPathExtension().lastPathComponent
+                if loaded[name] != nil {
+                    print("manifest: skipping user pack \(name), bundled name")
+                    return
+                }
+                print("manifest: obtaining user \(name)")
+                do {
+                    let (pack, index) = try obtainUserPack(url)
+                    loaded[name] = pack
+                    archives[name] = index
+                    userPacks.insert(name)
+                } catch {
+                    print("manifest: skipping user pack \(name): \(error)")
+                    failed.append(name)
+                }
             }
         }
         loaded[Pack.customName] = obtainCustomPack()
@@ -301,17 +305,17 @@ nonisolated final class Manifest: @unchecked Sendable {
         return stored
     }
 
-    static func parsePack(zip: Data, packName: String) throws -> Pack {
-        let meta = try PackMeta.parse(ZipStore.dataThrowing(named: "meta.txt", in: zip), source: "\(packName)/meta.txt")
+    static func parsePack(index: ZipStore.Index, packName: String) throws -> Pack {
+        let meta = try PackMeta.parse(index.dataThrowing(named: "meta.txt"), source: "\(packName)/meta.txt")
         if meta.mSysName != packName {
             throw ZipError(message: "Manifest \(packName).atp meta.mSysName '\(meta.mSysName)' != '\(packName)'")
         }
-        let translations = try PackTranslator.load(from: zip, packName: packName)
+        let translations = try PackTranslator.load(from: index, packName: packName)
         let parsed = try ManifestXML.parse(
-            ZipStore.dataThrowing(named: "manifest.xml", in: zip),
+            index.dataThrowing(named: "manifest.xml"),
             packName: packName,
             translations: translations,
-            archive: zip
+            index: index
         )
         return Pack(
             name: packName,
@@ -326,25 +330,24 @@ nonisolated final class Manifest: @unchecked Sendable {
     }
 
     /// Same structural checks as install. A throw here skips this pack and leaves the others loading.
-    static func validateUserPack(zip: Data, packName: String) throws -> Pack {
-        let index = try ZipStore.indexThrowing(in: zip)
-        return try validateUserPack(index: index, zip: zip, packName: packName)
-    }
-
-    private static func validateUserPack(index: ZipStore.Index, zip: Data, packName: String) throws -> Pack {
+    static func validateUserPack(index: ZipStore.Index, packName: String) throws -> Pack {
         for required in ["meta.txt", "manifest.xml", "translate_en.xml", "logo.png"] {
             if !index.contains(required) {
                 throw ZipError(message: "missing \(required)")
             }
         }
-        let pack = try parsePack(zip: zip, packName: packName)
-        let logo = try index.dataThrowing(named: "logo.png")
-        _ = try PNGImage.loaded(from: logo, name: "\(packName)/logo.png")
+        let pack = try parsePack(index: index, packName: packName)
+        try autoreleasepool {
+            let logo = try index.dataThrowing(named: "logo.png")
+            _ = try PNGImage.loaded(from: logo, name: "\(packName)/logo.png")
+        }
         for item in pack.items {
-            let ati = try index.dataAtiThrowing(file: "\(item.systemName).ati")
-            let atiNames = try ZipStore.namesThrowing(in: ati)
-            if !atiNames.contains("model.xml") {
-                throw ZipError(message: "item '\(item.systemName)' has no model.xml")
+            try autoreleasepool {
+                let ati = try index.dataAtiThrowing(file: "\(item.systemName).ati")
+                let atiNames = try ZipStore.namesThrowing(in: ati)
+                if !atiNames.contains("model.xml") {
+                    throw ZipError(message: "item '\(item.systemName)' has no model.xml")
+                }
             }
         }
         return pack
@@ -355,7 +358,7 @@ nonisolated final class Manifest: @unchecked Sendable {
         let zip = ExternalPack.mappedZip(url)
         do {
             let index = try ZipStore.indexThrowing(in: zip)
-            let pack = try Self.parsePack(zip: zip, packName: packName)
+            let pack = try Self.parsePack(index: index, packName: packName)
             return (pack, index)
         } catch {
             // bundled pack: a failure here ships broken, fires on first debug run
@@ -370,7 +373,7 @@ nonisolated final class Manifest: @unchecked Sendable {
         }
         let zip = try InstalledPacks.read(url, packName: packName)
         let index = try ZipStore.indexThrowing(in: zip)
-        let pack = try Self.validateUserPack(index: index, zip: zip, packName: packName)
+        let pack = try Self.validateUserPack(index: index, packName: packName)
         return (pack, index)
     }
 

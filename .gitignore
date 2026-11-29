@@ -66,6 +66,8 @@ fastlane/test_output
 # Python tooling (tools/bonepaper_gen)
 .venv/
 __pycache__/
+# Generated tool output (make_beeps_* scene builders)
+tools/out/
 # Exclude the directory's *contents*, not the directory, so the tracer can be
 # re-included below (git cannot re-include a file under an excluded directory).
 tools/bonepaper_gen/out/*

@@ -1,20 +1,19 @@
 import Foundation
 
 nonisolated enum PackTranslator {
-    static func load(from zip: Data, packName: String) throws -> [String: String] {
+    static func load(from index: ZipStore.Index, packName: String) throws -> [String: String] {
         let lang = Locale.current.language.languageCode?.identifier ?? "en"
         let preferred = "translate_\(lang).xml"
         let english = "translate_en.xml"
-        let names = try ZipStore.namesThrowing(in: zip)
         let name: String
-        if names.contains(preferred) {
+        if index.contains(preferred) {
             name = preferred
-        } else if names.contains(english) {
+        } else if index.contains(english) {
             name = english
         } else {
             throw ZipError(message: "PackTranslator '\(packName)' missing translate_en.xml")
         }
-        return try parse(ZipStore.dataThrowing(named: name, in: zip), source: "\(packName)/\(name)")
+        return try parse(index.dataThrowing(named: name), source: "\(packName)/\(name)")
     }
 
     /// Android XmlPullParser accepts any xml version. NSXMLParser only accepts 1.0 / 1.1.

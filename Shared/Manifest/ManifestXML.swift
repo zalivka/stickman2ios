@@ -2,14 +2,14 @@ import CoreGraphics
 import Foundation
 
 nonisolated enum ManifestXML {
-    static func parse(_ data: Data, packName: String, translations: [String: String], archive: Data) throws -> (
+    static func parse(_ data: Data, packName: String, translations: [String: String], index: ZipStore.Index) throws -> (
         defScale: CGFloat,
         editableItems: Bool,
         useCommonBg: Bool,
         items: [Item]
     ) {
         let parser = XMLParser(data: data)
-        let sink = Sink(packName: packName, translations: translations, archive: archive)
+        let sink = Sink(packName: packName, translations: translations, index: index)
         parser.delegate = sink
         if !parser.parse() {
             let detail = parser.parserError.map { String(describing: $0) } ?? "unknown"
@@ -31,15 +31,13 @@ nonisolated enum ManifestXML {
         var items: [Item] = []
         private(set) var error: String?
 
-        init(packName: String, translations: [String: String], archive: Data) {
+        init(packName: String, translations: [String: String], index: ZipStore.Index) {
             self.packName = packName
             self.translations = translations
-            atiFiles = (try? ZipStore.namesThrowing(in: archive))
-                .flatMap { names in Set(names.compactMap { name -> String? in
-                    let file = (name as NSString).lastPathComponent
-                    return file.hasSuffix(".ati") ? file : nil
-                }) }
-                ?? []
+            atiFiles = Set(index.names.compactMap { name -> String? in
+                let file = (name as NSString).lastPathComponent
+                return file.hasSuffix(".ati") ? file : nil
+            })
         }
 
         func parser(
