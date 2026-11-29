@@ -1,1 +1,0 @@
-{"mContentVersion":0,"speechUsed":false,"mName":"Cartoon_269","mCreatedAt":1792994305719,"mAuthor":"<no author>","mAppVersion":"1.0","mAppName":"zalivka.animation","audioFormat":1}
