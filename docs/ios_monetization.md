@@ -9,7 +9,7 @@ Model: Freemium with a single one-time **Non-Consumable** In-App Purchase (Store
 
 | Gate | Free Version | Pro (One-Time Unlock) | Hook Location in `at_elements` |
 | :--- | :--- | :--- | :--- |
-| **1. Export End-Logo** | 1.5s branded slate (90 frames at 60 fps) appended to the end of exported MP4 | Clean video export with no end-slate | `Shared/Loaders/JpegSequenceWriter.swift` |
+| **1. Export End-Logo** | 3s branded slate (180 frames at 60 fps) appended to the end of exported MP4 | Clean video export with no end-slate | `Shared/Loaders/JpegSequenceWriter.swift` (`OutroSlateRenderer.swift`) |
 | **2. Project Slots** | Up to **3 user-saved scenes** (bundled demos `demo_space` and `intro_scene` excluded; overwriting an existing slot is always free) | Unlimited saved projects | `at_elements/Screens/SceneEditorScreen.swift` (`confirmSave`), `Shared/Loaders/IncomingScene.swift`, `at_elements/Screens/SavedScenesScreen.swift` |
 | **3. Created Item Slots** | Up to **3 custom `.ati` items** (overwriting an existing item in `SkeletonSaveScreen` is always free) | Unlimited custom items | `at_elements/Screens/SkeletonSaveScreen.swift` (`applyNew`), `at_elements/Screens/CustomItemsListScreen.swift` (`confirmCopy`), `Shared/Loaders/IncomingItem.swift` |
 | **4. Export Length Limit** | Export scenes up to **50 keyframes** (`scene.frames.count <= 50`). In-app editing and fullscreen preview length remain **unlimited**. | Export scenes of any length | `at_elements/Screens/SceneEditorScreen.swift` (`startVideoExport`) |
@@ -19,10 +19,10 @@ Model: Freemium with a single one-time **Non-Consumable** In-App Purchase (Store
 ## 2. Detailed Feature Specifications
 
 ### 2.1 Logo at the End of Exported Video
-- **Behavior:** Free exports leave the animation frames 100% unspoiled, then append a 1.5-second (90-frame at 60 fps) outro slate at `scene.width × scene.height` showing the app icon and `"Made with Drawing Cartoons PRO"`.
-- **Implementation (`JpegSequenceWriter.writeJpegs`):**
-  - After `MovieGenerator.streamFrames(...)` finishes writing `0 ..< count`, check `Purchases.shared.isPro`.
-  - When `!Purchases.shared.isPro`, render a single `CGImage` at `scene.width × scene.height`, encode it to JPEG `Data` once, and write it to `frameURL(index: count + i)` for `i in 0..<90`, returning `count + 90`.
+- **Behavior:** Free exports leave the animation frames 100% unspoiled, then append a 3-second (180-frame at 60 fps) outro slate at `scene.width × scene.height` showing the app icon and `"Made with Drawing Cartoons PRO"`.
+- **Implementation (`JpegSequenceWriter.writeJpegs` + `OutroSlateRenderer`):**
+  - After `MovieGenerator.streamFrames(...)` finishes writing `0 ..< count`, check `AppSettings.exportOutroLogo` (DEBUG setting) / `!Purchases.shared.isPro`.
+  - Render a single `CGImage` at `scene.width × scene.height` via `OutroSlateRenderer.render(width:height:)`, encode it to JPEG `Data` once, and write it to `fileURL(index: count + i)` for `i in 0..<180`, returning `count + 180`.
   - `JpegVideoAssembler` needs no FFmpeg filtergraph changes and works across all `SceneSizes`.
 
 ### 2.2 Limited Project Slots (Saved Scenes)
@@ -64,7 +64,7 @@ enum FreeLimits {
     static let maxProjectSlots = 3
     static let maxCustomItems = 3
     static let maxExportKeyframes = 50
-    static let outroSlateFrames = 90 // 1.5s @ 60fps
+    static let outroSlateFrames = 180 // 3s @ 60fps
 }
 ```
 

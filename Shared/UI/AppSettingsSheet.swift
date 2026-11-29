@@ -12,6 +12,7 @@ struct AppSettingsSheet: View {
     @State private var toast = ""
     #if DEBUG
     @State private var ignoreBmSample: Bool
+    @State private var exportOutroLogo: Bool
     #endif
     /// When set, a DEBUG-only Tutorial button discards the current scene and
     /// replays the intro. Nil (e.g. item editor) hides the button entirely.
@@ -22,6 +23,7 @@ struct AppSettingsSheet: View {
         _skeletonColorRGB = State(initialValue: AppSettings.skeletonColorRGB)
         #if DEBUG
         _ignoreBmSample = State(initialValue: AppSettings.ignoreBmSample)
+        _exportOutroLogo = State(initialValue: AppSettings.exportOutroLogo)
         #endif
         self.onTutorial = onTutorial
     }
@@ -104,6 +106,7 @@ struct AppSettingsSheet: View {
             AppSettings.skeletonColorRGB = skeletonColorRGB
             #if DEBUG
             AppSettings.ignoreBmSample = ignoreBmSample
+            AppSettings.exportOutroLogo = exportOutroLogo
             #endif
             dismiss()
         } label: {
@@ -128,6 +131,7 @@ struct AppSettingsSheet: View {
                     .foregroundStyle(SkeletonChrome.toolLabel)
                     .textCase(.uppercase)
                 ignoreBmSampleCard
+                exportOutroLogoCard
                 if onTutorial != nil {
                     tutorialCard
                 }
@@ -377,11 +381,46 @@ struct AppSettingsSheet: View {
 
     /// DEBUG only: discards the current scene and replays the intro tutorial.
     /// Visible only when the presenter supplies `onTutorial` (scene editor).
+    private var exportOutroLogoCard: some View {
+        Button {
+            exportOutroLogo.toggle()
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
+                Circle()
+                    .fill(Color.orange)
+                    .frame(width: 18, height: 18)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Export outro logo")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text("Append \(AppSettings.defaultExportOutroSeconds)s logo slate to the end of exported videos")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.white.opacity(0.55))
+                }
+                Spacer(minLength: 8)
+                Image(systemName: exportOutroLogo ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 22, weight: .regular))
+                    .foregroundStyle(.white)
+            }
+            .padding(.vertical, 14)
+            .padding(.horizontal, 16)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(exportOutroLogo ? Color.white.opacity(0.12) : Color.white.opacity(0.05))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Export outro logo")
+        .accessibilityAddTraits(exportOutroLogo ? [.isSelected] : [])
+    }
+
     private var tutorialCard: some View {
         Button {
             AppSettings.showOnionSkeleton = showOnionSkeleton
             AppSettings.skeletonColorRGB = skeletonColorRGB
             AppSettings.ignoreBmSample = ignoreBmSample
+            AppSettings.exportOutroLogo = exportOutroLogo
             onTutorial?()
             dismiss()
         } label: {

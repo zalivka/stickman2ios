@@ -111,6 +111,7 @@ enum JpegSequenceWriter {
         for name in scene.unitAnimations.keys {
             stateLists[name] = assets.states(for: name)
         }
+        let appendOutro = AppSettings.exportOutroLogo
         clean()
         queue.async {
             if stop.isCancelled {
@@ -125,6 +126,7 @@ enum JpegSequenceWriter {
                     stateLists: stateLists,
                     assets: assets,
                     backgrounds: backgrounds,
+                    appendOutro: appendOutro,
                     stop: stop,
                     progress: progress
                 )
@@ -160,6 +162,7 @@ enum JpegSequenceWriter {
         stateLists: [String: [Int]],
         assets: UnitAssets,
         backgrounds: BackgroundAssets,
+        appendOutro: Bool,
         stop: JpegWriteStop,
         progress: @escaping (Int) -> Void
     ) throws -> Int {
@@ -264,6 +267,43 @@ enum JpegSequenceWriter {
         if count == 0 {
             throw JpegWriteError.failed("JpegSequenceWriter movie has no frames")
         }
+        if appendOutro {
+            return try writeOutroFrames(
+                startIndex: count,
+                sceneWidth: scene.width,
+                sceneHeight: scene.height,
+                stop: stop
+            )
+        }
         return count
+    }
+
+    private static func writeOutroFrames(
+        startIndex: Int,
+        sceneWidth: CGFloat,
+        sceneHeight: CGFloat,
+        stop: JpegWriteStop
+    ) throws -> Int {
+        let slateCG = try autoreleasepool {
+            try OutroSlateRenderer.render(width: sceneWidth, height: sceneHeight)
+        }
+        let uiImage = UIImage(cgImage: slateCG, scale: 1, orientation: .up)
+        guard let data = uiImage.jpegData(compressionQuality: 0.95), !data.isEmpty else {
+            throw JpegWriteError.failed("JpegSequenceWriter outro slate JPEG encode failed")
+        }
+        let outroCount = OutroSlateRenderer.defaultFrameCount
+        for offset in 0..<outroCount {
+            if stop.isCancelled {
+                throw JpegWriteError.cancelled
+            }
+            let index = startIndex + offset
+            let url = try fileURL(index: index)
+            do {
+                try data.write(to: url)
+            } catch {
+                throw JpegWriteError.failed("JpegSequenceWriter write \(url.lastPathComponent): \(error)")
+            }
+        }
+        return startIndex + outroCount
     }
 }

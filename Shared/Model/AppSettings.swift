@@ -18,8 +18,10 @@ enum AppSettings {
     #if DEBUG
     /// Display-only. Missing key is off. A separate key from the retired "No sidecar" switch.
     static let ignoreBmSampleKey = "debugIgnoreBmSample"
+    static let exportOutroLogoKey = "debugExportOutroLogo"
     #endif
 
+    static let defaultExportOutroSeconds = 3
     static let defaultSkeletonColorRGB = 0xFF7100
 
     /// Show gray skeleton of the previous frame in the scene editor. Missing key defaults to `true`.
@@ -202,8 +204,15 @@ enum AppSettings {
         get { UserDefaults.standard.bool(forKey: ignoreBmSampleKey) }
         set { UserDefaults.standard.set(newValue, forKey: ignoreBmSampleKey) }
     }
+
+    /// DEBUG: append the 3-second outro logo slate to exported videos. Missing key stays off.
+    static var exportOutroLogo: Bool {
+        get { UserDefaults.standard.bool(forKey: exportOutroLogoKey) }
+        set { UserDefaults.standard.set(newValue, forKey: exportOutroLogoKey) }
+    }
     #else
     static let ignoreBmSample = false
+    static let exportOutroLogo = false
     #endif
 
     static func boot() {
