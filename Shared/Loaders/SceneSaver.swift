@@ -67,9 +67,6 @@ enum SceneSaver {
                 files.append((name: stored.entryName, data: stored.zip))
             }
         }
-        if seenItems.isEmpty {
-            throw SceneLoadError(message: "SceneSaver scene has no units")
-        }
         var seenBgs = Set<String>()
         for frame in scene.frames {
             guard let bgName = frame.bgName, bgName.hasPrefix("usermade:") else {

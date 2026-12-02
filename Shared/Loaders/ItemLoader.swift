@@ -2,9 +2,10 @@ import Compression
 import CoreGraphics
 import Foundation
 
-struct ItemLoadError: Error, CustomStringConvertible {
+struct ItemLoadError: LocalizedError, CustomStringConvertible {
     let message: String
     var description: String { message }
+    var errorDescription: String? { message }
     init(_ message: String) { self.message = message }
 
     static func text(_ error: Error) -> String {

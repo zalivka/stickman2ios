@@ -2061,9 +2061,11 @@ struct SceneEditorScreen: View {
             }
             showToast("The project has been saved as  \(saved)")
         } catch {
+            let text = ItemLoadError.text(error)
+            print("Scene save failed: \(text)")
             showingSave = false
             dismissAfterSave = false
-            showToast("Could not save the project: \(error.localizedDescription)")
+            showToast("Could not save the project: \(text)")
         }
     }
 

@@ -18,10 +18,13 @@ enum AppSettings {
     #if DEBUG
     /// Display-only. Missing key is off. A separate key from the retired "No sidecar" switch.
     static let ignoreBmSampleKey = "debugIgnoreBmSample"
+    static let monetizationEnabledKey = "debugMonetizationEnabled"
     static let exportOutroLogoKey = "debugExportOutroLogo"
     static let limitProjectSlotsKey = "debugLimitProjectSlots"
     #endif
 
+    /// Master switch: set to `false` to turn off all payment UI, paywalls, and free-tier restrictions.
+    static let defaultMonetizationEnabled = false
     static let defaultExportOutroSeconds = 3
     static let defaultMaxProjectSlots = 6
     static let defaultSkeletonColorRGB = 0xFF7100
@@ -207,19 +210,33 @@ enum AppSettings {
         set { UserDefaults.standard.set(newValue, forKey: ignoreBmSampleKey) }
     }
 
+    /// Master switch for payments and restrictions. Defaults to `defaultMonetizationEnabled`.
+    static var monetizationEnabled: Bool {
+        get {
+            guard UserDefaults.standard.object(forKey: monetizationEnabledKey) != nil else {
+                return defaultMonetizationEnabled
+            }
+            return UserDefaults.standard.bool(forKey: monetizationEnabledKey)
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: monetizationEnabledKey)
+        }
+    }
+
     /// DEBUG: append the 3-second outro logo slate to exported videos. Missing key stays off.
     static var exportOutroLogo: Bool {
-        get { UserDefaults.standard.bool(forKey: exportOutroLogoKey) }
+        get { monetizationEnabled && UserDefaults.standard.bool(forKey: exportOutroLogoKey) }
         set { UserDefaults.standard.set(newValue, forKey: exportOutroLogoKey) }
     }
 
     /// DEBUG: cap user-saved projects at `defaultMaxProjectSlots` (demos excluded). Missing key stays off.
     static var limitProjectSlots: Bool {
-        get { UserDefaults.standard.bool(forKey: limitProjectSlotsKey) }
+        get { monetizationEnabled && UserDefaults.standard.bool(forKey: limitProjectSlotsKey) }
         set { UserDefaults.standard.set(newValue, forKey: limitProjectSlotsKey) }
     }
     #else
     static let ignoreBmSample = false
+    static let monetizationEnabled = defaultMonetizationEnabled
     static let exportOutroLogo = false
     static let limitProjectSlots = false
     #endif

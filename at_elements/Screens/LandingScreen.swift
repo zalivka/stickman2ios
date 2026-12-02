@@ -86,8 +86,10 @@ private struct MakePane: View {
     @State private var itemsSize: CGSize = .zero
     @State private var openCartoon = false
     @State private var openItems = false
+    @State private var openPaywall = false
     @StateObject private var opener = SceneOpener()
     #if DEBUG
+    @AppStorage(AppSettings.monetizationEnabledKey) private var monetizationEnabled = AppSettings.defaultMonetizationEnabled
     @State private var openDesert = false
     @State private var openVillage = false
     @State private var openVillagePines = false
@@ -98,39 +100,42 @@ private struct MakePane: View {
     @State private var openRoad = false
     @State private var openShip = false
     @State private var openDraw = false
-    @State private var openPaywall = false
+    #else
+    private let monetizationEnabled = AppSettings.defaultMonetizationEnabled
     #endif
 
     var body: some View {
         GeometryReader { proxy in
             let dividerX = proxy.size.width * 0.6
             ZStack(alignment: .topLeading) {
-                versionLabel
+                VStack(alignment: .leading, spacing: 6) {
+                    if monetizationEnabled {
+                        unlockProButton
+                    }
+                    versionLabel
+                    #if DEBUG
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button("DEBUG: desert road") { openDesert = true }
+                        Button("DEBUG: snowy village") { openVillage = true }
+                        Button("DEBUG: village pines") { openVillagePines = true }
+                        Button("DEBUG: summer village") { openSummer = true }
+                        Button("DEBUG: autumn village") { openAutumn = true }
+                        Button("DEBUG: evening lake") { openLake = true }
+                        Button("DEBUG: boil demo") { openBoil = true }
+                        Button("DEBUG: road loop") { openRoad = true }
+                        Button("DEBUG: ship") { openShip = true }
+                        Button("DEBUG: JUST DRAW") { openDraw = true }
+                        Button("DEBUG: tutorial") {
+                            openTutorial()
+                        }
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.orange)
+                    .padding(.top, 2)
+                    #endif
+                }
                 .padding(.leading, 8)
                 .padding(.top, 8)
-
-                #if DEBUG
-                VStack(alignment: .leading, spacing: 6) {
-                    Button("DEBUG: desert road") { openDesert = true }
-                    Button("DEBUG: snowy village") { openVillage = true }
-                    Button("DEBUG: village pines") { openVillagePines = true }
-                    Button("DEBUG: summer village") { openSummer = true }
-                    Button("DEBUG: autumn village") { openAutumn = true }
-                    Button("DEBUG: evening lake") { openLake = true }
-                    Button("DEBUG: boil demo") { openBoil = true }
-                    Button("DEBUG: road loop") { openRoad = true }
-                    Button("DEBUG: ship") { openShip = true }
-                    Button("DEBUG: JUST DRAW") { openDraw = true }
-                    Button("DEBUG: paywall") { openPaywall = true }
-                    Button("DEBUG: tutorial") {
-                        openTutorial()
-                    }
-                }
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.orange)
-                .padding(.leading, 8)
-                .padding(.top, 32)
-                #endif
 
                 Rectangle()
                     .fill(Color(red: 0xee / 255, green: 0xee / 255, blue: 0xee / 255))
@@ -199,6 +204,9 @@ private struct MakePane: View {
             .navigationDestination(isPresented: $openItems) {
                 CustomItemsListScreen()
             }
+            .sheet(isPresented: $openPaywall) {
+                PaywallSheet()
+            }
             #if DEBUG
             .navigationDestination(isPresented: $openDesert) {
                 BonePaperPlayerScreen(session: Self.testSession("desert_road"))
@@ -232,9 +240,6 @@ private struct MakePane: View {
                 BonePaperScreen(
                     sheet: BonePaperSheet(width: 640, height: 480, paper: .white)
                 )
-            }
-            .sheet(isPresented: $openPaywall) {
-                PaywallSheet()
             }
             #endif
         }
@@ -283,9 +288,36 @@ private struct MakePane: View {
     }
     #endif
 
+    private var unlockProButton: some View {
+        Button {
+            openPaywall = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(SkeletonChrome.bonesAccent)
+                Text("Unlock PRO")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(
+                Capsule()
+                    .fill(Color.white.opacity(0.14))
+            )
+            .overlay(
+                Capsule()
+                    .stroke(SkeletonChrome.bonesAccent.opacity(0.6), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("landing_unlock_pro")
+    }
+
     private var versionLabel: some View {
-        Text("Drawing Cartoons PRO (\(Self.versionName))")
-            .font(.system(size: 14))
+        Text("v. \(Self.versionName)")
+            .font(.system(size: 13))
             .foregroundStyle(Color(white: 0x88 / 255))
             .lineLimit(1)
     }

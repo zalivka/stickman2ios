@@ -1,9 +1,10 @@
 import CoreGraphics
 import Foundation
 
-struct SceneLoadError: Error, CustomStringConvertible {
+struct SceneLoadError: LocalizedError, CustomStringConvertible {
     let message: String
     var description: String { message }
+    var errorDescription: String? { message }
 }
 
 enum HexRGB {
@@ -294,9 +295,6 @@ enum SceneLoader {
                     throw SceneLoadError(message: "SceneLoader assets missing unit '\(name)'")
                 }
             }
-        }
-        if seen.isEmpty {
-            throw SceneLoadError(message: "SceneLoader '\(resource).ats' has no units")
         }
     }
 

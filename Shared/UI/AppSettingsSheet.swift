@@ -12,6 +12,7 @@ struct AppSettingsSheet: View {
     @State private var toast = ""
     #if DEBUG
     @State private var ignoreBmSample: Bool
+    @State private var monetizationEnabled: Bool
     @State private var exportOutroLogo: Bool
     @State private var limitProjectSlots: Bool
     @State private var showingPaywall = false
@@ -25,8 +26,9 @@ struct AppSettingsSheet: View {
         _skeletonColorRGB = State(initialValue: AppSettings.skeletonColorRGB)
         #if DEBUG
         _ignoreBmSample = State(initialValue: AppSettings.ignoreBmSample)
-        _exportOutroLogo = State(initialValue: AppSettings.exportOutroLogo)
-        _limitProjectSlots = State(initialValue: AppSettings.limitProjectSlots)
+        _monetizationEnabled = State(initialValue: AppSettings.monetizationEnabled)
+        _exportOutroLogo = State(initialValue: UserDefaults.standard.bool(forKey: AppSettings.exportOutroLogoKey))
+        _limitProjectSlots = State(initialValue: UserDefaults.standard.bool(forKey: AppSettings.limitProjectSlotsKey))
         #endif
         self.onTutorial = onTutorial
     }
@@ -114,8 +116,10 @@ struct AppSettingsSheet: View {
             AppSettings.skeletonColorRGB = skeletonColorRGB
             #if DEBUG
             AppSettings.ignoreBmSample = ignoreBmSample
+            AppSettings.monetizationEnabled = monetizationEnabled
             AppSettings.exportOutroLogo = exportOutroLogo
             AppSettings.limitProjectSlots = limitProjectSlots
+            NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
             #endif
             dismiss()
         } label: {
@@ -140,9 +144,12 @@ struct AppSettingsSheet: View {
                     .foregroundStyle(SkeletonChrome.toolLabel)
                     .textCase(.uppercase)
                 ignoreBmSampleCard
-                exportOutroLogoCard
-                limitProjectSlotsCard
-                paywallCard
+                monetizationEnabledCard
+                if monetizationEnabled {
+                    exportOutroLogoCard
+                    limitProjectSlotsCard
+                    paywallCard
+                }
                 if onTutorial != nil {
                     tutorialCard
                 }
@@ -390,6 +397,40 @@ struct AppSettingsSheet: View {
         .accessibilityAddTraits(ignoreBmSample ? [.isSelected] : [])
     }
 
+    private var monetizationEnabledCard: some View {
+        Button {
+            monetizationEnabled.toggle()
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
+                Circle()
+                    .fill(Color.orange)
+                    .frame(width: 18, height: 18)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Monetization & limits")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text("Turn off to make the app completely free with no restrictions")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.white.opacity(0.55))
+                }
+                Spacer(minLength: 8)
+                Image(systemName: monetizationEnabled ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 22, weight: .regular))
+                    .foregroundStyle(.white)
+            }
+            .padding(.vertical, 14)
+            .padding(.horizontal, 16)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(monetizationEnabled ? Color.white.opacity(0.12) : Color.white.opacity(0.05))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Monetization & limits")
+        .accessibilityAddTraits(monetizationEnabled ? [.isSelected] : [])
+    }
+
     private var exportOutroLogoCard: some View {
         Button {
             exportOutroLogo.toggle()
@@ -498,8 +539,10 @@ struct AppSettingsSheet: View {
             AppSettings.showOnionSkeleton = showOnionSkeleton
             AppSettings.skeletonColorRGB = skeletonColorRGB
             AppSettings.ignoreBmSample = ignoreBmSample
+            AppSettings.monetizationEnabled = monetizationEnabled
             AppSettings.exportOutroLogo = exportOutroLogo
             AppSettings.limitProjectSlots = limitProjectSlots
+            NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
             onTutorial?()
             dismiss()
         } label: {
