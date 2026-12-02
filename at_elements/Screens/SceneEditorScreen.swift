@@ -576,7 +576,8 @@ struct SceneEditorScreen: View {
                 name: $saveName,
                 error: $saveError,
                 onCancel: cancelSave,
-                onSave: confirmSave
+                onSave: { confirmSave() },
+                onOverride: { replaced in confirmSave(replacing: replaced) }
             )
         }
         .sheet(isPresented: $showingPaywall) {
@@ -2035,12 +2036,12 @@ struct SceneEditorScreen: View {
         showingSave = false
     }
 
-    private func confirmSave() {
+    private func confirmSave(replacing replaced: SavedScenes.Item? = nil) {
         if !SceneSaver.isGoodFileName(saveName) {
             saveError = "Illegal symbols"
             return
         }
-        if AppSettings.limitProjectSlots && !SavedScenes.canSave(name: saveName) {
+        if replaced == nil, AppSettings.limitProjectSlots && !SavedScenes.canSave(name: saveName) {
             Analytics.event("slots_limit_hit", [
                 "location": "save_sheet",
                 "saved_count": SavedScenes.collectSaved().count
@@ -2057,6 +2058,9 @@ struct SceneEditorScreen: View {
                 backgrounds: backgrounds,
                 name: saveName
             )
+            if let replaced, replaced.name != saved {
+                try FileManager.default.removeItem(at: replaced.url)
+            }
             lastSavedName = saved
             savedSceneSnapshot = scene
             Analytics.event("scene_saved")
@@ -2551,6 +2555,7 @@ private struct SaveProjectSheet: View {
     @Binding var error: String
     var onCancel: () -> Void
     var onSave: () -> Void
+    var onOverride: (SavedScenes.Item) -> Void
 
     @State private var recentItems: [SavedScenes.Item] = []
     @State private var totalSavedCount = 0
@@ -2591,7 +2596,12 @@ private struct SaveProjectSheet: View {
                             HStack(spacing: 10) {
                                 ForEach(recentItems) { item in
                                     Button {
-                                        overrideTarget = item
+                                        if !SceneSaver.isGoodFileName(name) {
+                                            error = "Illegal symbols"
+                                        } else {
+                                            error = ""
+                                            overrideTarget = item
+                                        }
                                     } label: {
                                         recentSceneTile(item)
                                     }
@@ -2630,18 +2640,17 @@ private struct SaveProjectSheet: View {
                 if let item = overrideTarget {
                     overrideTarget = nil
                     error = ""
-                    name = item.name
                     Analytics.event("save_override_recent", [
                         "slots_full": AppSettings.limitProjectSlots && totalSavedCount >= AppSettings.defaultMaxProjectSlots
                     ])
-                    onSave()
+                    onOverride(item)
                 }
             }
             Button("Cancel", role: .cancel) {
                 overrideTarget = nil
             }
         } message: {
-            Text("Replace “\(overrideTarget?.name ?? "")” with this cartoon?")
+            Text("Delete “\(overrideTarget?.name ?? "")” and save this cartoon as “\(name)”?")
         }
     }
 
