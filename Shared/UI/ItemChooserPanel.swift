@@ -238,8 +238,12 @@ struct ItemChooserPanel: View, Equatable {
         Task {
             do {
                 try InstalledPacks.delete(name)
+                packs.removeAll { $0.name == name }
+                if case .items(let pack, _, _, _) = level, pack.name == name {
+                    level = .packs
+                }
                 ThumbCache.drop(packName: name)
-                _ = await Manifest.shared.requestReload()
+                _ = await Manifest.shared.requestRemoveUserPack(name)
                 NotificationCenter.default.post(name: .installedPacksDidChange, object: nil)
                 ToastCenter.show("Pack deleted")
             } catch {
@@ -286,10 +290,10 @@ struct ItemChooserPanel: View, Equatable {
     private func packLogo(_ packName: String) -> CGImage? {
         ThumbCache.imageIfPresent("logo:" + packName) {
             let data = try Manifest.shared.packLogo(packName)
-            if InstalledPacks.contains(packName) {
-                return try PNGImage.loaded(from: data, name: "\(packName)/logo.png")
+            if InstalledPacks.isBundledName(packName) || packName == Pack.customName {
+                return PNGImage.cgImage(from: data, name: "\(packName)/logo.png")
             }
-            return PNGImage.cgImage(from: data, name: "\(packName)/logo.png")
+            return try PNGImage.loaded(from: data, name: "\(packName)/logo.png")
         }
     }
 

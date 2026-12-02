@@ -22,7 +22,6 @@ nonisolated final class Manifest: @unchecked Sendable {
     private var packsByName: [String: Pack] = [:]
     private var packArchives: [String: ZipStore.Index] = [:]
     private var itemsByFullName: [String: Item] = [:]
-    private var userPackNames: Set<String> = []
     private var customsObserver: NSObjectProtocol?
 
     private init() {
@@ -92,6 +91,10 @@ nonisolated final class Manifest: @unchecked Sendable {
         await schedule { self.reloadPack(name) }
     }
 
+    func requestRemoveUserPack(_ name: String) async -> Int {
+        await schedule { self.removeUserPack(name) }
+    }
+
     func requestReloadCustomPack() async -> Int {
         await schedule { self.reloadCustomPack() }
     }
@@ -128,7 +131,6 @@ nonisolated final class Manifest: @unchecked Sendable {
                 BootLog.say("obtain \(name) \(ms)ms items=\(loaded[name]!.items.count)")
             }
         }
-        var userPacks = Set<String>()
         var failed: [String] = []
         for url in InstalledPacks.archives() {
             autoreleasepool {
@@ -142,7 +144,6 @@ nonisolated final class Manifest: @unchecked Sendable {
                     let (pack, index) = try obtainUserPack(url)
                     loaded[name] = pack
                     archives[name] = index
-                    userPacks.insert(name)
                 } catch {
                     print("manifest: skipping user pack \(name): \(error)")
                     failed.append(name)
@@ -150,7 +151,7 @@ nonisolated final class Manifest: @unchecked Sendable {
             }
         }
         loaded[Pack.customName] = obtainCustomPack()
-        onPacksReloaded(loaded, archives: archives, userPacks: userPacks)
+        onPacksReloaded(loaded, archives: archives)
         toastLoadFailures(failed)
         let count = packs().count
         print("manifest: reloaded \(count) pack(s), \(countItems()) item(s)")
@@ -172,9 +173,6 @@ nonisolated final class Manifest: @unchecked Sendable {
         if InstalledPacks.contains(name) {
             do {
                 let (pack, index) = try obtainUserPack(InstalledPacks.file(sysName: name))
-                lock.lock()
-                userPackNames.insert(name)
-                lock.unlock()
                 onPackUpdated(name, pack, archive: index)
                 print("manifest: updated \(name) \"\(pack.title)\" items=\(pack.items.count)")
             } catch {
@@ -183,9 +181,23 @@ nonisolated final class Manifest: @unchecked Sendable {
             }
             return packs().count
         }
-        let (pack, index) = obtainBundlePack(ExternalPack.bundleArchive(name))
-        onPackUpdated(name, pack, archive: index)
-        print("manifest: updated \(name) \"\(pack.title)\" items=\(pack.items.count)")
+        if InstalledPacks.isBundledName(name) {
+            let (pack, index) = obtainBundlePack(ExternalPack.bundleArchive(name))
+            onPackUpdated(name, pack, archive: index)
+            print("manifest: updated \(name) \"\(pack.title)\" items=\(pack.items.count)")
+            return packs().count
+        }
+        onPackRemoved(name)
+        print("manifest: removed missing user pack \(name)")
+        return packs().count
+    }
+
+    func removeUserPack(_ name: String) -> Int {
+        if InstalledPacks.isBundledName(name) || name == Pack.customName {
+            return packs().count
+        }
+        onPackRemoved(name)
+        print("manifest: removed user pack \(name)")
         return packs().count
     }
 
@@ -287,13 +299,12 @@ nonisolated final class Manifest: @unchecked Sendable {
             lock.unlock()
             return cached
         }
-        let isUser = userPackNames.contains(packName)
         lock.unlock()
         let zip: Data
-        if isUser || InstalledPacks.contains(packName) {
-            zip = try InstalledPacks.read(InstalledPacks.file(sysName: packName), packName: packName)
-        } else {
+        if InstalledPacks.isBundledName(packName) {
             zip = ExternalPack.mappedZip(ExternalPack.bundleArchive(packName))
+        } else {
+            zip = try InstalledPacks.read(InstalledPacks.file(sysName: packName), packName: packName)
         }
         let index = try ZipStore.indexThrowing(in: zip)
         lock.lock()
@@ -466,11 +477,10 @@ nonisolated final class Manifest: @unchecked Sendable {
         return false
     }
 
-    private func onPacksReloaded(_ content: [String: Pack], archives: [String: ZipStore.Index], userPacks: Set<String>) {
+    private func onPacksReloaded(_ content: [String: Pack], archives: [String: ZipStore.Index]) {
         lock.lock()
         packsByName = content
         packArchives = archives
-        userPackNames = userPacks
         itemsByFullName = [:]
         for pack in content.values {
             index(pack)
@@ -492,6 +502,17 @@ nonisolated final class Manifest: @unchecked Sendable {
             packArchives.removeValue(forKey: packName)
         }
         index(pack)
+        lock.unlock()
+    }
+
+    private func onPackRemoved(_ packName: String) {
+        lock.lock()
+        if let old = packsByName.removeValue(forKey: packName) {
+            for item in old.items {
+                itemsByFullName.removeValue(forKey: item.makeFullName())
+            }
+        }
+        packArchives.removeValue(forKey: packName)
         lock.unlock()
     }
 
