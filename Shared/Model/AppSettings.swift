@@ -223,9 +223,14 @@ enum AppSettings {
         }
     }
 
-    /// DEBUG: append the 3-second outro logo slate to exported videos. Missing key stays off.
+    /// Append the 3-second outro logo slate to exported videos. Defaults to `true` (on for all non-paying users).
     static var exportOutroLogo: Bool {
-        get { monetizationEnabled && UserDefaults.standard.bool(forKey: exportOutroLogoKey) }
+        get {
+            guard UserDefaults.standard.object(forKey: exportOutroLogoKey) != nil else {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: exportOutroLogoKey)
+        }
         set { UserDefaults.standard.set(newValue, forKey: exportOutroLogoKey) }
     }
 
@@ -237,7 +242,7 @@ enum AppSettings {
     #else
     static let ignoreBmSample = false
     static let monetizationEnabled = defaultMonetizationEnabled
-    static let exportOutroLogo = false
+    static let exportOutroLogo = true
     static let limitProjectSlots = false
     #endif
 

@@ -27,7 +27,7 @@ struct AppSettingsSheet: View {
         #if DEBUG
         _ignoreBmSample = State(initialValue: AppSettings.ignoreBmSample)
         _monetizationEnabled = State(initialValue: AppSettings.monetizationEnabled)
-        _exportOutroLogo = State(initialValue: UserDefaults.standard.bool(forKey: AppSettings.exportOutroLogoKey))
+        _exportOutroLogo = State(initialValue: AppSettings.exportOutroLogo)
         _limitProjectSlots = State(initialValue: UserDefaults.standard.bool(forKey: AppSettings.limitProjectSlotsKey))
         #endif
         self.onTutorial = onTutorial
@@ -144,9 +144,9 @@ struct AppSettingsSheet: View {
                     .foregroundStyle(SkeletonChrome.toolLabel)
                     .textCase(.uppercase)
                 ignoreBmSampleCard
+                exportOutroLogoCard
                 monetizationEnabledCard
                 if monetizationEnabled {
-                    exportOutroLogoCard
                     limitProjectSlotsCard
                     paywallCard
                 }
