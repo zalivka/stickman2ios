@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		74AM00033054D000000CC4A9 /* AmplitudeSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 74AM00023054D000000CC4A9 /* AmplitudeSwift */; };
+		74PH00033054D000000CC4A9 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 74PH00023054D000000CC4A9 /* PostHog */; };
 		74BP00033054D200000CC4A9 /* BonePaper in Frameworks */ = {isa = PBXBuildFile; productRef = 74BP00023054D200000CC4A9 /* BonePaper */; };
 		74BS00033054D000000CC4A9 /* Bugsnag in Frameworks */ = {isa = PBXBuildFile; productRef = 74BS00023054D000000CC4A9 /* Bugsnag */; };
 		74FC00033054D100000CC4A9 /* FlexColorPicker in Frameworks */ = {isa = PBXBuildFile; productRef = 74FC00023054D100000CC4A9 /* FlexColorPicker */; };
@@ -124,7 +124,7 @@
 				74FF001674FF0001000CC4A9 /* libavutil.xcframework in Frameworks */,
 				74FF001774FF0001000CC4A9 /* libswresample.xcframework in Frameworks */,
 				74FF001874FF0001000CC4A9 /* libswscale.xcframework in Frameworks */,
-				74AM00033054D000000CC4A9 /* AmplitudeSwift in Frameworks */,
+				74PH00033054D000000CC4A9 /* PostHog in Frameworks */,
 				74BS00033054D000000CC4A9 /* Bugsnag in Frameworks */,
 				74KF00033054D000000CC4A9 /* Kingfisher in Frameworks */,
 				74FC00033054D100000CC4A9 /* FlexColorPicker in Frameworks */,
@@ -194,7 +194,7 @@
 			);
 			name = at_elements;
 			packageProductDependencies = (
-				74AM00023054D000000CC4A9 /* AmplitudeSwift */,
+				74PH00023054D000000CC4A9 /* PostHog */,
 				74BS00023054D000000CC4A9 /* Bugsnag */,
 				74KF00023054D000000CC4A9 /* Kingfisher */,
 				74FC00023054D100000CC4A9 /* FlexColorPicker */,
@@ -252,7 +252,7 @@
 			mainGroup = 743A52963054CBF6000CC4A9;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				74AM00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "Amplitude-Swift" */,
+				74PH00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "posthog-ios" */,
 				74BS00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "bugsnag-cocoa" */,
 				74KF00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "Kingfisher" */,
 				74FC00013054D100000CC4A9 /* XCLocalSwiftPackageReference "Vendor/FlexColorPicker" */,
@@ -576,12 +576,12 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		74AM00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "Amplitude-Swift" */ = {
+		74PH00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "posthog-ios" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/amplitude/Amplitude-Swift.git";
+			repositoryURL = "https://github.com/PostHog/posthog-ios.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.19.2;
+				minimumVersion = 3.98.2;
 			};
 		};
 		74BS00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "bugsnag-cocoa" */ = {
@@ -603,10 +603,10 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		74AM00023054D000000CC4A9 /* AmplitudeSwift */ = {
+		74PH00023054D000000CC4A9 /* PostHog */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 74AM00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "Amplitude-Swift" */;
-			productName = AmplitudeSwift;
+			package = 74PH00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "posthog-ios" */;
+			productName = PostHog;
 		};
 		74BP00023054D200000CC4A9 /* BonePaper */ = {
 			isa = XCSwiftPackageProductDependency;

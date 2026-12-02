@@ -50,8 +50,16 @@ struct SavedScenesGrid: View {
                     LazyVGrid(columns: gridColumns, spacing: gridSpacing) {
                         Button {
                             if isSlotsFull {
+                                Analytics.event("slots_limit_hit", [
+                                    "location": "load_grid",
+                                    "saved_count": savedItems.count
+                                ])
                                 showingSlotsFullAlert = true
                             } else if opener.loadingName == nil {
+                                Analytics.event("scene_opened", [
+                                    "source": "new",
+                                    "frames_number": 1
+                                ])
                                 openNewCartoon = true
                             }
                         } label: {
@@ -67,7 +75,7 @@ struct SavedScenesGrid: View {
 
                         ForEach(savedItems) { item in
                             Button {
-                                opener.open(item.name, savedName: item.name) {
+                                opener.open(item.name, source: "saved", savedName: item.name) {
                                     try SceneLoader.load(url: item.url)
                                 }
                             } label: {
@@ -77,7 +85,10 @@ struct SavedScenesGrid: View {
                             .contentShape(Rectangle())
                             .accessibilityIdentifier("savedScene_\(item.name)")
                             .contextMenu {
-                                Button("Share") { shareItem = item }
+                                Button("Share") {
+                                    Analytics.event("scene_shared")
+                                    shareItem = item
+                                }
                                 Button("Delete", role: .destructive) { deleteItem = item }
                             }
                         }
@@ -105,7 +116,7 @@ struct SavedScenesGrid: View {
                         LazyVGrid(columns: gridColumns, spacing: gridSpacing) {
                             ForEach(demoItems) { item in
                                 Button {
-                                    opener.open(item.name) {
+                                    opener.open(item.name, source: "demo") {
                                         try SceneLoader.load(url: item.url)
                                     }
                                 } label: {
@@ -142,7 +153,7 @@ struct SavedScenesGrid: View {
             ActivityShareSheet(url: item.url)
         }
         .sheet(isPresented: $showingPaywall) {
-            PaywallSheet()
+            PaywallSheet(source: "slots_limit_grid")
         }
         .alert("Need More Space?", isPresented: $showingSlotsFullAlert) {
             Button("Upgrade to Pro") {

@@ -64,7 +64,7 @@ struct AppSettingsSheet: View {
         )
         #if DEBUG
         .sheet(isPresented: $showingPaywall) {
-            PaywallSheet()
+            PaywallSheet(source: "settings")
         }
         #endif
     }
@@ -119,6 +119,7 @@ struct AppSettingsSheet: View {
             AppSettings.monetizationEnabled = monetizationEnabled
             AppSettings.exportOutroLogo = exportOutroLogo
             AppSettings.limitProjectSlots = limitProjectSlots
+            Analytics.refreshSuperProperties()
             NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
             #endif
             dismiss()
@@ -542,6 +543,7 @@ struct AppSettingsSheet: View {
             AppSettings.monetizationEnabled = monetizationEnabled
             AppSettings.exportOutroLogo = exportOutroLogo
             AppSettings.limitProjectSlots = limitProjectSlots
+            Analytics.refreshSuperProperties()
             NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
             onTutorial?()
             dismiss()

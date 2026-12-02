@@ -272,7 +272,10 @@ struct SceneEditorScreen: View {
                 ItemChooserPanel(
                     onPick: insert,
                     onClose: { showingInsert = false },
-                    onCreateItems: { showingCreateItems = true }
+                    onCreateItems: {
+                        Analytics.event("item_constructor_opened", ["source": "editor"])
+                        showingCreateItems = true
+                    }
                 )
                 .equatable()
                 .padding(.leading, MainPanel.width)
@@ -577,7 +580,7 @@ struct SceneEditorScreen: View {
             )
         }
         .sheet(isPresented: $showingPaywall) {
-            PaywallSheet()
+            PaywallSheet(source: "slots_limit_save")
         }
         .alert("Need More Space?", isPresented: $showingSlotsFullAlert) {
             Button("Upgrade to Pro") {
@@ -1919,6 +1922,7 @@ struct SceneEditorScreen: View {
             startVideoExport()
         }
         if action == .createItems {
+            Analytics.event("item_constructor_opened", ["source": "editor"])
             showingCreateItems = true
         }
         if action == .editScene {
@@ -2037,6 +2041,10 @@ struct SceneEditorScreen: View {
             return
         }
         if AppSettings.limitProjectSlots && !SavedScenes.canSave(name: saveName) {
+            Analytics.event("slots_limit_hit", [
+                "location": "save_sheet",
+                "saved_count": SavedScenes.collectSaved().count
+            ])
             showingSave = false
             dismissAfterSave = false
             showingSlotsFullAlert = true
@@ -2545,6 +2553,7 @@ private struct SaveProjectSheet: View {
     var onSave: () -> Void
 
     @State private var recentItems: [SavedScenes.Item] = []
+    @State private var totalSavedCount = 0
     @State private var overrideTarget: SavedScenes.Item?
 
     var body: some View {
@@ -2606,7 +2615,9 @@ private struct SaveProjectSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(SkeletonChrome.pane)
         .onAppear {
-            recentItems = Array(SavedScenes.collectSaved().prefix(3))
+            let allSaved = SavedScenes.collectSaved()
+            totalSavedCount = allSaved.count
+            recentItems = Array(allSaved.prefix(3))
         }
         .alert(
             "Override?",
@@ -2620,6 +2631,9 @@ private struct SaveProjectSheet: View {
                     overrideTarget = nil
                     error = ""
                     name = item.name
+                    Analytics.event("save_override_recent", [
+                        "slots_full": AppSettings.limitProjectSlots && totalSavedCount >= AppSettings.defaultMaxProjectSlots
+                    ])
                     onSave()
                 }
             }

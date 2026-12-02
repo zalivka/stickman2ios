@@ -19,6 +19,7 @@ final class SceneOpener: ObservableObject {
 
     func open(
         _ displayName: String,
+        source: String,
         tutorial: Bool = false,
         savedName: String? = nil,
         load: @escaping () throws -> (StickmanScene, UnitAssets, BackgroundAssets)
@@ -29,6 +30,10 @@ final class SceneOpener: ObservableObject {
             do {
                 let built = try load()
                 DispatchQueue.main.async {
+                    Analytics.event("scene_opened", [
+                        "source": source,
+                        "frames_number": built.0.frames.count
+                    ])
                     self?.opened = Loaded(
                         scene: built.0,
                         assets: built.1,

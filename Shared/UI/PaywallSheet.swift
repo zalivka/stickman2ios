@@ -3,7 +3,11 @@ import UIKit
 
 /// Visual-only $9.99 one-time Pro upgrade sheet (`docs/ios_monetization.md`, `doc/good_dialog.md`).
 struct PaywallSheet: View {
+    let source: String
     @Environment(\.dismiss) private var dismiss
+    @State private var didAct = false
+
+    private static let proProductId = "zalivka.animation.pro"
 
     private struct Perk: Identifiable {
         let id: String
@@ -69,6 +73,14 @@ struct PaywallSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(SkeletonChrome.pane)
+        .onAppear {
+            Analytics.event("paywall_shown", ["source": source])
+        }
+        .onDisappear {
+            if !didAct {
+                Analytics.event("paywall_dismissed", ["source": source])
+            }
+        }
     }
 
     private var topPanel: some View {
@@ -165,8 +177,10 @@ struct PaywallSheet: View {
             HStack(spacing: 12) {
                 #if DEBUG
                 Button {
+                    didAct = true
                     AppSettings.exportOutroLogo = true
                     AppSettings.limitProjectSlots = true
+                    Analytics.refreshSuperProperties()
                     NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
                     dismiss()
                     ToastCenter.show("Dummy: Purchase removed")
@@ -186,10 +200,15 @@ struct PaywallSheet: View {
                 #endif
 
                 Button {
+                    didAct = true
                     #if DEBUG
                     AppSettings.exportOutroLogo = false
                     AppSettings.limitProjectSlots = false
+                    Analytics.refreshSuperProperties()
                     NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
+                    Analytics.event("purchase_restored", ["found": true])
+                    #else
+                    Analytics.event("purchase_restored", ["found": false])
                     #endif
                     dismiss()
                     ToastCenter.show("Dummy: Restore Purchases")
@@ -208,10 +227,20 @@ struct PaywallSheet: View {
                 .accessibilityIdentifier("paywall_restore")
 
                 Button {
+                    didAct = true
+                    Analytics.event("purchase_started", [
+                        "product_id": Self.proProductId,
+                        "source": source
+                    ])
                     #if DEBUG
                     AppSettings.exportOutroLogo = false
                     AppSettings.limitProjectSlots = false
+                    Analytics.refreshSuperProperties()
                     NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
+                    Analytics.event("purchased", [
+                        "product_id": Self.proProductId,
+                        "source": source
+                    ])
                     #endif
                     dismiss()
                     ToastCenter.show("Dummy purchase: $9.99 Unlock Pro")

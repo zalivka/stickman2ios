@@ -246,6 +246,16 @@ enum AppSettings {
     static let limitProjectSlots = false
     #endif
 
+    /// Whether the user has an active Pro entitlement. Currently reflects the DEBUG paywall toggle;
+    /// will be backed by StoreKit 2 entitlement verification once IAP ships.
+    static var isPro: Bool {
+        #if DEBUG
+        monetizationEnabled && !exportOutroLogo && !limitProjectSlots
+        #else
+        false
+        #endif
+    }
+
     static func boot() {
         BonePaperFlags.antialiasing = paperDrawAntialiasing
     }

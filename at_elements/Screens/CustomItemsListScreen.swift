@@ -102,6 +102,7 @@ struct CustomItemsListScreen: View {
                         copyName = "\(item.name)_copy"
                         copyItem = item
                     } onShare: {
+                        Analytics.event("item_shared")
                         shareItem = item
                     }
                 }

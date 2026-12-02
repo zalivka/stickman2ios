@@ -22,8 +22,8 @@ enum ToastCenter {
 struct at_elementsApp: App {
     init() {
         Bugsnag.start(withApiKey: "dccd548d484444458d79bcaf1857e20f")
-        Analytics.boot()
         AppSettings.boot()
+        Analytics.boot()
         Records.boot()
         BootLog.say("App.init")
         StickmanFonts.boot()

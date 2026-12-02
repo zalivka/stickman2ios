@@ -146,6 +146,10 @@ private struct MakePane: View {
                     // The intro auto-opens once on first launch (see onAppear);
                     // New Cartoon always starts empty after that.
                     if opener.loadingName == nil {
+                        Analytics.event("scene_opened", [
+                            "source": "new",
+                            "frames_number": 1
+                        ])
                         openCartoon = true
                     }
                 } label: {
@@ -170,6 +174,7 @@ private struct MakePane: View {
                 )
 
                 Button {
+                    Analytics.event("item_constructor_opened", ["source": "landing"])
                     openItems = true
                 } label: {
                     Text("Items\nconstructor")
@@ -205,7 +210,7 @@ private struct MakePane: View {
                 CustomItemsListScreen()
             }
             .sheet(isPresented: $openPaywall) {
-                PaywallSheet()
+                PaywallSheet(source: "landing")
             }
             #if DEBUG
             .navigationDestination(isPresented: $openDesert) {
@@ -268,7 +273,7 @@ private struct MakePane: View {
     }
 
     private func openTutorial() {
-        opener.open("intro_scene", tutorial: true) {
+        opener.open("intro_scene", source: "tutorial", tutorial: true) {
             try SceneLoader.load(resource: "intro_scene", subdirectory: "demo")
         }
     }

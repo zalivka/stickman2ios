@@ -21,6 +21,14 @@ final class VideoExport: ObservableObject {
     private var stop: JpegWriteStop?
     private var outcomeTaken = false
     private var generation = 0
+    private var exportMeta: ExportMeta?
+
+    private struct ExportMeta {
+        let framesNumber: Int
+        let outroLogo: Bool
+        let hasAudio: Bool
+        let startedAt: Date
+    }
 
     func start(scene: StickmanScene, assets: UnitAssets, backgrounds: BackgroundAssets) {
         if phase == .saving {
@@ -31,6 +39,12 @@ final class VideoExport: ObservableObject {
         stop = active
         outcomeTaken = false
         generation += 1
+        exportMeta = ExportMeta(
+            framesNumber: snapshot.frames.count,
+            outroLogo: AppSettings.exportOutroLogo,
+            hasAudio: !snapshot.audio.clips.isEmpty,
+            startedAt: Date()
+        )
         progress = 0
         phase = .saving
         JpegSequenceWriter.write(
@@ -141,6 +155,28 @@ final class VideoExport: ObservableObject {
         }
         outcomeTaken = true
         stop = nil
+        let meta = exportMeta
+        exportMeta = nil
+        switch next {
+        case .saved:
+            if let meta {
+                let elapsed = (Date().timeIntervalSince(meta.startedAt) * 100).rounded() / 100
+                Analytics.event("video_export_finished", [
+                    "frames_number": meta.framesNumber,
+                    "outro_logo": meta.outroLogo,
+                    "has_audio": meta.hasAudio,
+                    "duration_sec": elapsed
+                ])
+            }
+        case .failed(.photosDenied):
+            Analytics.event("video_export_failed", ["reason": "photos_denied"])
+        case .failed(.exportFailed):
+            Analytics.event("video_export_failed", ["reason": "error"])
+        case .cancelled:
+            Analytics.event("video_export_failed", ["reason": "cancelled"])
+        case .idle, .saving:
+            break
+        }
         phase = next
         scheduleIdleReset()
     }

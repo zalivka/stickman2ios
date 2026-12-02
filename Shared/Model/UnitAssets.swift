@@ -1477,6 +1477,16 @@ final class UnitAssets {
     /// Sidecar entries for save: one `<bm>.x2.png` per buffered picture, optional `<bm>.mask.png` per masked picture, plus the manifest.
     /// `pngs` must be the exact 1x bytes being saved (from `pngFiles`), keyed by bmName; the manifest
     /// hashes those so load detects a picture replaced without its buffer. Empty when no buffers, no masks, and no drawingConfig.
+    func hasBonePaperArt(unitName: String) -> Bool {
+        let name = Self.removeNumber(unitName)
+        for (key, states) in edgeAssets where key.unitName == name {
+            for asset in states.values where asset.paintBuffer != nil || asset.maskBuffer != nil {
+                return true
+            }
+        }
+        return false
+    }
+
     func sidecarFiles(unitName: String, pngs: [String: Data]) throws -> [(name: String, data: Data)] {
         let name = Self.removeNumber(unitName)
         var seen = Set<String>()

@@ -1167,7 +1167,7 @@ struct SkeletonScreen: View {
     }
 
     private func saveItem(name: String, then finish: @escaping (String) -> Void) {
-        prepareSave { unit, assets, source, images in
+        prepareSave(isNew: true) { unit, assets, source, images in
             let url = try ItemSaver.save(
                 unit: unit,
                 assets: assets,
@@ -1187,7 +1187,7 @@ struct SkeletonScreen: View {
         displayName: String,
         then finish: @escaping (String) -> Void
     ) {
-        prepareSave { unit, assets, source, images in
+        prepareSave(isNew: false) { unit, assets, source, images in
             let url = try ItemSaver.saveInPlace(
                 unit: unit,
                 assets: assets,
@@ -1204,6 +1204,7 @@ struct SkeletonScreen: View {
     }
 
     private func prepareSave(
+        isNew: Bool,
         write: @escaping (StickmanUnit, UnitAssets, Data?, (thumb: Data, poster: Data)) throws -> String,
         then finish: @escaping (String) -> Void
     ) {
@@ -1231,6 +1232,8 @@ struct SkeletonScreen: View {
             }
             unit = refreshed
         }
+        let bonesCount = unit.edges.count
+        let hasBonePaperArt = assets.hasBonePaperArt(unitName: unit.name)
         let source = sourceZip
         let images: (thumb: Data, poster: Data)
         do {
@@ -1252,6 +1255,11 @@ struct SkeletonScreen: View {
                 return
             }
             DispatchQueue.main.async {
+                Analytics.event("custom_item_saved", [
+                    "is_new": isNew,
+                    "bones_count": bonesCount,
+                    "has_bonepaper_art": hasBonePaperArt
+                ])
                 finish(savedName)
             }
         }
