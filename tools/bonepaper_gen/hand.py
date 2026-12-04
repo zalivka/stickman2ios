@@ -54,12 +54,26 @@ class Hand:
         return [out]
 
     def poly(self, keys, closed=False):
-        """Straight segments; each corner is a separate motion (the finger slows and turns)."""
+        """Split into separate finger motions only at sharp corners (> 28°). Smooth arcs stay one continuous motion."""
         pts = list(keys) + ([keys[0]] if closed else [])
-        pieces = []
+        if len(pts) < 2:
+            return [pts]
+        dense_segs = []
         for a, b in zip(pts, pts[1:]):
             n = max(2, int(math.dist(a, b) / 2))
-            pieces.append([(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n + 1)])
+            dense_segs.append([(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n + 1)])
+
+        cos_thresh = math.cos(math.radians(28))
+        pieces = [list(dense_segs[0])]
+        for i in range(1, len(dense_segs)):
+            p_prev, p_curr, p_next = pts[i - 1], pts[i], pts[i + 1]
+            v1x, v1y = p_curr[0] - p_prev[0], p_curr[1] - p_prev[1]
+            v2x, v2y = p_next[0] - p_curr[0], p_next[1] - p_curr[1]
+            n1, n2 = math.hypot(v1x, v1y), math.hypot(v2x, v2y)
+            if n1 > 1e-4 and n2 > 1e-4 and (v1x * v2x + v1y * v2y) / (n1 * n2) < cos_thresh:
+                pieces.append(list(dense_segs[i]))
+            else:
+                pieces[-1].extend(dense_segs[i][1:])
         return pieces
 
     # --- motion ---------------------------------------------------------------
@@ -80,9 +94,12 @@ class Hand:
         return pieces + [[pieces[-1][-1]] + extra]
 
     def _wobble(self, pieces, scale):
-        """Low-frequency sideways drift along arc length."""
-        waves = [(self.rng.uniform(0.3, 0.7) * scale, self.rng.uniform(60, 240), self.rng.uniform(0, 6.3))
-                 for _ in range(3)]
+        """Zoom-proportional low-frequency sideways drift along arc length."""
+        flat = [p for piece in pieces for p in piece]
+        total_len = self._length(flat)
+        lam_base = max(45.0, min(260.0, total_len * 0.55))
+        waves = [(self.rng.uniform(0.3, 0.65) * scale, self.rng.uniform(0.75 * lam_base, 1.45 * lam_base), self.rng.uniform(0, 6.283))
+                 for _ in range(2)]
         out, s = [], 0.0
         prev = pieces[0][0]
         for piece in pieces:
@@ -118,7 +135,7 @@ class Hand:
             out.append(min(PACE_MAX, max(PACE_MIN, (radius / PACE_R) ** (1 / 3))))
         return out
 
-    def _sample(self, pieces):
+    def _sample(self, pieces, sigma=0.25):
         """Minimum-jerk speed per piece, slowed in turns, sampled at 60 Hz. Returns [(x, y, t)]."""
         total = sum(self._length(piece) for piece in pieces)
         speed = self.rng.uniform(500, 900) * min(1.1, max(0.75, (total / 250) ** 0.2))
@@ -143,8 +160,8 @@ class Hand:
                 a, b = piece[j - 1], piece[j]
                 seg = cum[j] - cum[j - 1] or 1.0
                 u = (target - cum[j - 1]) / seg
-                x = a[0] + (b[0] - a[0]) * u + self.rng.gauss(0, 0.25)
-                y = a[1] + (b[1] - a[1]) * u + self.rng.gauss(0, 0.25)
+                x = a[0] + (b[0] - a[0]) * u + (self.rng.gauss(0, sigma) if sigma > 0 else 0.0)
+                y = a[1] + (b[1] - a[1]) * u + (self.rng.gauss(0, sigma) if sigma > 0 else 0.0)
                 samples.append((x, y, t + f / HZ))
             t += frames / HZ
         return samples
@@ -175,9 +192,11 @@ class Hand:
         xs, ys = [p[0] for p in flat], [p[1] for p in flat]
         extent = max(max(xs) - min(xs), max(ys) - min(ys), 1)
         pieces = self._close(pieces, closed)
-        pieces = self._wobble(pieces, jitter * min(4.0, 1.2 + extent / 90))
+        zoom_scale = jitter * min(2.8, max(0.25, extent / 100.0))
+        pieces = self._wobble(pieces, zoom_scale)
         self.t += self._pause(pieces[0][0], color, "stroke")
-        samples = self._sample(pieces)
+        sigma = min(0.22, 0.14 * (extent / 130.0)) * min(1.5, jitter)
+        samples = self._sample(pieces, sigma=sigma)
         start = samples[0]
         taken = next((i for i, p in enumerate(samples) if math.dist(p[:2], start[:2]) >= SLOP), None)
         if taken is None:

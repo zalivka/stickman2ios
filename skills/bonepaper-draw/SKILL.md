@@ -75,14 +75,34 @@ The part rules (limb vs compact, the width clamps, the fill-leak limit) are in
    see it because the length is only known after Catmull-Rom. Lengthen the
    stroke — and leave margin, because the wobble is random: a 12 px dash failed
    where 18 px held.
+3. **`brush_svg` perimeter stroke inflation (`+size / 2`):** Every compact
+   polygon in `parts()` is stroked along its outer perimeter with a `14 px` brush
+   (or `0.4 × short` for `short < 35`), adding `+7 px` radius (`+14 px` diameter)
+   outside the authored geometry. On small rings or cores (like a `16 px` lure
+   bulb inside a `26 px` halo), this nearly doubles the core diameter and swallows
+   surrounding rings. Pre-inset compact shapes by half their brush width
+   (`_inset_for_brush(geom)`) inside `rimmed()` / `parts()` so the stroked output
+   matches the source SVG's outer dimensions. Never draw small filled bulbs as
+   `stroke(..., closed=True)` in `details()`, which clips a `12 px` `SLOP` chord.
 
 ## Several bones in one item
 
 `draw` packs a single bone. An articulated item — a quadruped, a crab, anything
 whose parts rotate independently — needs one bitmap per edge in one `.ati`.
 Brush each bone from the same parts table `draw` reads, and reuse the skeleton
-from the vector route rather than writing a second one. The offset/rotation
-rules, the trap of pointing `flat.py item` at already-outlined bitmaps, and how
-to verify the bones land on the source are in
+from the vector route rather than writing a second one.
+
+**Never merge independent bones into one `itemkit.brush` call.** `details(hand)`
+runs *after* every polygon in `parts()` is stamped, so a detail stroke belonging
+to a background bone (e.g. a white tip on a tail behind the hips) will paint
+straight over a foreground bone (the torso or legs) when they share one canvas.
+Brush each bone on its own `itemkit.brush` canvas with its own `parts()` and
+`details(hand)`, then composite the resulting bone bitmaps in `weight` (back-to-front)
+order. Rotate each bone into `+x` bone space inside the SVG (`<g transform="rotate(...)">`)
+*before* `rsvg-convert` — never with `PIL.Image.rotate(BICUBIC)` on the 4× raster, which
+bloats PNG deflate size ~2× — and scale `poster.png` to `480×480` (never raw 4× canvas size).
+
+The offset/rotation rules, the trap of pointing `flat.py item` at already-outlined
+bitmaps, and how to verify the bones land on the source are in
 [common reference](../bonepaper-common/reference.md), "A rig with several
 bones" and "Verifying a rig lands where the source says".

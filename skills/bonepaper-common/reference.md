@@ -34,19 +34,40 @@ A ring loses its outline. The tracer keeps a loop only when a representative poi
 
 ## Brush numbers
 
-`hand.stroke` at `jitter = 0.5`, brush 14. `jitter = 2.0` is too much: sideways waves scale with `jitter * min(4, 1.2 + extent/90)`, and a limb about 190 px across comes out near 6.6. Three waves then add to an 8–12 px swing, and a side only ~150 px long gets one fat hump. At 0.5 that swing is about 3 px. The trace was already within 1.8 px of straight before the brush ran.
+`hand.stroke` at `jitter = 0.5`, brush 14.
 
-`hand.poly` draws straight segments and turns the finger at each vertex. A 24-gon on a large shape shows facets under a 14 px brush. Sample a large outline so edges are about 5 px (on the order of 128 points for a tall rock). `hand.curve` is Catmull-Rom with about 2 px steps. `svg_export` simplifies fill paths at 0.25 px and does not smooth the stroke ring.
+**Corner-aware `hand.poly` vs. curve facets:**
+`hand.poly` only splits a polygon into separate minimum-jerk finger motions (`dur >= 0.08 s`) at sharp corners where the turn angle exceeds **28°**. Shallow curve facets (`<= 28°`, such as the 32–96 vertices of `disc()`, `ellipse()`, or cubic Bezier samples) stay in **one continuous piece** so the finger sweeps smoothly around curves at 60 Hz (`~12–15 px` sample spacing). Treating every polygon vertex as a corner stop forces 80+ full stops around a circle, packing samples ~0.7 px apart and turning `gauss` tremor into a sawblade edge.
 
-The traced ring breaks that rule. `brush_svg` hands the `buffer(2.5).simplify(1.8)` ring to `hand.poly` as it is:
+**Zoom-proportional wobble and tremor (`hand._wobble`, `hand.stroke`):**
+When a human draws small details on a phone, they zoom in; when they draw a large body silhouette, they zoom out. `hand.stroke` and `hand._wobble` model this directly from the shape's bounding extent (`extent`) and perimeter (`total_len`):
+- **Amplitude (`zoom_scale`)**: `jitter * min(2.8, max(0.25, extent / 100.0))` — small elements get sub-pixel drift; large bodies get organic hand drift.
+- **Wavelength (`lam_base`)**: `max(45.0, min(260.0, total_len * 0.55))` (2 sine waves in `0.75..1.45 × lam_base`). Scaling wavelength with perimeter ensures closed rings/circles get a gentle 1–2 lobe hand-drawn ovalness rather than a 4–5 lobe wavy potato, and keeps concentric rings (such as glowing halos) roughly parallel in thickness.
+- **Sample tremor (`sigma`)**: `min(0.22, 0.14 * (extent / 130.0)) * min(1.5, jitter)`.
 
-| Disc radius | Corners | Longest edge | Mean edge |
-|---|---|---|---|
-| 30 | 12 | 23 px | 17 px |
-| 60 | 16 | 29 px | 25 px |
-| 120 | 27 | 43 px | 29 px |
+**Pre-insetting shapes for `brush_svg` perimeter expansion (`_inset_for_brush`):**
+`brush_svg` stamps a compact polygon (`_stamp` adds `+1.5 px`) and then strokes its exterior boundary with a round brush of diameter `size = 14.0` (for `short >= 35`) or `size = max(6.0, short * 0.4)` (for `short < 35`). Because SVG strokes are centered on the path, the stroke adds **`+size / 2` (`+7 px` radius / `+14 px` diameter)** *outside* every polygon!
+- On a small shape like an `r = 16` lure bulb (`<circle r="16" stroke-width="6">` in SVG, where the inner fill radius is `13 px` and outer black rim is `19 px`), passing `disc(16)` and `rim = 7` directly to `brush_svg` expands the yellow core out to `r = 22.4 px` (nearly **2× wider** in radius and **3× larger** in area) and the black outline out to `r = 30 px`, swallowing surrounding rings.
+- When porting a source SVG 1:1 into `parts()`, pre-inset compact polygons by half their brush width (`_inset_for_brush(geom)`) before `brush_svg` strokes them (guarding elongated shapes with `long_len > short * 1.9` so they do not drop below `WIDE = 36` and flip into single limb strokes):
 
-Stroke a round traced part as `hand.curve(ring, closed=True)`. Keep `hand.poly` for parts with real corners.
+```python
+def _inset_for_brush(geom: Polygon) -> Polygon:
+    rect = geom.minimum_rotated_rectangle
+    corners = list(rect.exterior.coords)[:4]
+    edges = [math.dist(corners[i], corners[(i + 1) % 4]) for i in range(4)]
+    short, long_len = min(edges), max(edges)
+    if short < 20 or (long_len > short * 1.9 and short < 60):
+        return geom
+    target_short = max(14.5, short - 12.0 if short >= 48 else short / 1.38)
+    inset = max(0.0, (short - target_short) / 2.0)
+    shrunk = geom.buffer(-inset, join_style="round")
+    if shrunk.is_empty or shrunk.geom_type != "Polygon" or shrunk.area < 35:
+        return geom
+    return shrunk
+```
+
+**Closed rings in `details()` vs. `disc()` in `parts()`:**
+Never draw a small filled bulb or ring in `details(hand)` using `stroke(hand, ring, ..., closed=True)`. `hand.stroke` drops all samples after the first until the finger travels `SLOP = 12 px` from the start point, which clips a flat chord across one side of a small circle. Put circles and bulbs in `parts()` as `disc()` (with `rimmed()`).
 
 ## Why not a tracing library
 
@@ -146,8 +167,8 @@ never like a colour.
 What `stroke()` does, in order:
 
 1. Loop run-on (`closed=True`): the path continues past its start by 4–14% of its length, so a later fill holds.
-2. Wobble: three sine waves, wavelength 60–240 px, amplitude `0.3–0.7 × jitter × min(4, 1.2 + extent/90)`.
-3. Timing: base speed 500–900 px/s, scaled by `(length / 250)^0.2` and clamped to 0.75–1.1. Tight curves slow the finger. Each piece lasts at least 0.08 s. Samples are 60 Hz with tremor σ = 0.25 px.
+2. Zoom-proportional wobble (`_wobble`): two sine waves, wavelength `0.75–1.45 × clamp(0.55 × total_len, 45, 260)` px, amplitude `0.3–0.65 × jitter × clamp(extent / 100, 0.25, 2.8)`.
+3. Timing (`_sample`): base speed 500–900 px/s, scaled by `(length / 250)^0.2` and clamped to 0.75–1.1. Tight curves slow the finger. Each corner-delimited piece (`> 28°` turn) lasts at least 0.08 s; smooth arcs stay in one continuous piece. Samples are 60 Hz with zoom-scaled tremor `σ = min(0.22, 0.14 × extent / 130) × min(1.5, jitter)`.
 4. Start threshold: the first sample plus every sample from the first one ≥ 12 px away. A stroke that never gets 12 px from its start raises `SystemExit`.
 5. Same seed and same scene give the same log.
 
@@ -182,19 +203,36 @@ A 1× picture stretched on the phone turns a one-pixel antialiased edge into a s
 
 `flat.py draw` packs one bone. An articulated item — a quadruped, a crab, anything whose parts rotate independently — needs one bitmap per edge in one `.ati`. `out/robot_dog_flat/assemble.py` in stickman2 is the worked example. It brushes each bone from the same `BONES` table `draw` reads, so the flat preview and the rig cannot drift.
 
+**Brush each bone on its own canvas — never merge a multi-bone rig into one `brush()` call.** In `itemkit`, `details(hand)` appends strokes on top of *every* shape in `parts()`. If a background bone (a tail behind the pelvis, a far limb) and a foreground bone (torso, near leg) are combined into one `parts()` + `details()` pass, detail strokes on the background bone (such as a white tail-tip patch) paint on top of the foreground torso/leg and its black `ink_under` rim. Even within a single bone, any detail that belongs to an occluded sub-part must be clipped against or drawn before the occluding part, or built by compositing per-bone bitmaps in `weight` order.
+
 **Brush each bone once, from the parts table.** Do not point `flat.py item` at a rig whose bitmaps already carry outlines. `item` re-traces every region and adds its own 14 px stroke plus the 10 px `ink_under` rim on top of what is already there. A rig built from vector SVG has crisp `<path stroke>` edges, so the result carries two rims and merged shades. On the device that reads as the art being "drawn twice", because it was. Feed `item` an unbrushed bitmap or nothing at all.
 
-**The pivot is in stripped page space.** `itemkit` rasters the padded canvas, so a page point `p` sits at `4 * (p + 40)`. Crop `PAD * SAMPLE` off every side *before* rotating, then rotate about `4 * start`:
+**Rotate in the SVG before `rsvg-convert`, never with `PIL.Image.rotate(BICUBIC)` after rasterizing.** Rasterizing at 4× first and then rotating the bitmap with `BICUBIC` sprays thousands of intermediate anti-aliased RGBA shades across every flat edge (anglerfish body went from 1,370 to 7,123 unique colours and doubled in PNG byte size: `312 KB` vs `178 KB`). Worse, rotating in SVG and rotating in PIL have opposite sign conventions and different coordinate spaces (`itemkit` draws in padded SVG space where a page point `p` sits at `p + PAD`). Put `<g transform="rotate(-theta piv_x piv_y)">` inside the SVG around `piv = (start_x + PAD, start_y + PAD)` with an expanded `viewBox` margin (`margin_u = 100`) so nothing near the page edge clips, then call `flat.rasterize`:
 
 ```python
-page = drawing.raster()
-pad = PAD * SAMPLE                      # 160
-page = page.crop((pad, pad, page.width - pad, page.height - pad))
-pivot = (SAMPLE * start[0], SAMPLE * start[1])
-rot = page.rotate(theta, resample=Image.BICUBIC, center=pivot)   # SVG rotate(-θ) == PIL +θ
+theta_deg = math.degrees(math.atan2(ey - sy, ex - sx))
+piv_x, piv_y = sx + PAD, sy + PAD
+margin_u = 100
+cw, ch = drawing.canvas
+tot_w, tot_h = cw + 2 * margin_u, ch + 2 * margin_u
+svg = drawing.scene.svg(False)
+svg = svg.replace(f'width="{cw}" height="{ch}"', f'width="{tot_w * SAMPLE}" height="{tot_h * SAMPLE}"', 1)
+svg = svg.replace(
+    f'viewBox="0 0 {cw} {ch}"',
+    f'viewBox="{-margin_u} {-margin_u} {tot_w} {tot_h}" shape-rendering="geometricPrecision">'
+    f'<g transform="rotate({-theta_deg:.6f} {piv_x:.4f} {piv_y:.4f})">',
+    1,
+)
+svg = svg.replace("</svg>", "</g></svg>", 1)
+rot = flat.rasterize(svg, tot_w * SAMPLE, tot_h * SAMPLE)
+pivot_px = ((piv_x + margin_u) * SAMPLE, (piv_y + margin_u) * SAMPLE)
 ```
 
-Leave `PAD` in the pivot and the rotation centre sits 160 px from where `x_offset`/`y_offset` pin the bitmap. The art moves, `model.xml` does not, and it looks like the skeleton is misplaced rather than the pictures.
+Leave `PAD` out of `piv_x`/`piv_y` (or double-count it after stripping `PAD`) and the rotation centre sits 160 px from where `x_offset`/`y_offset` pin the bitmap. The art moves, `model.xml` does not, and it looks like the skeleton is misplaced rather than the pictures.
+
+**Union the crop box across all states of a multi-state bone, and size `poster.png` to 480×480.**
+- If a bone has multiple states (`bm_<id>_state_0.png`, `bm_<id>_state_1.png`), compute the bounding box union across all states of that bone before cropping so every state shares the exact same bitmap dimensions and `(x_offset, y_offset)`.
+- Never dump the unscaled 4× composite (`1816×1222`, `467 KB`) into `poster.png`. Fit the cropped rest-pose composite into a `480×480` square (`~88%` fit, transparent background, matching `SceneThumbRenderer.itemPosterSize` / `doc/item_upscale.md`) and `196×196` for `thumb.png`, saving all PNGs with `optimize=True`.
 
 Offsets then follow the single-bone rule, measured from the bone start:
 
@@ -392,6 +430,10 @@ A stale extracted folder (`<zip name>/` beside the zip, from Archive Utility) ma
 
 ## Where a finished scene goes
 
-`at_elements/demo/` is bundled on the next build. `DemoSeeder` copies bundle demos once, so an install that already ran will not see a new file. Copy the `.ats` into Application Support `at_elements/saved/` and each `.ati` into `at_elements/customs/` with one `devicectl` file copy per file. Do not pass `--remove-existing-content`. A directory copy with that flag hands the folder to root. Do not build unless asked.
+`at_elements/demo/` is bundled on the next build. `DemoSeeder` copies bundle demos once, so an install that already ran will not see a new file. Copy the `.ats` into Application Support `at_elements/saved/` and each `.ati` into `at_elements/customs/` with one `devicectl` file copy per file (`flat.deploy(device, source, dest)`). Do not pass `--remove-existing-content`. A directory copy with that flag hands the folder to root. Do not build unless asked.
+
+**In-memory caching on device when overwriting `.ati` files via `devicectl`:**
+- `UnitAssets.loadItemFromArchive(..., forceReload: false)` skips decoding if `hasAssetsFor(unitName:)` is already true in the active scene, and `ThumbCache` keeps decoded chooser thumbnails until `.customItemsDidChange` fires. Overwriting a file in `customs/` via `devicectl` does not fire in-app notifications; force-close and relaunch the app on the device (or run `xcrun devicectl device process launch --terminate-existing`) so the new `.ati` bitmaps are loaded from disk.
+- Also watch out for unzipped directories (`out/<dir>/<name>/`) sitting next to `<name>.ati` in the workspace — refresh or remove them whenever repacking so inspecting local files never shows stale bitmaps.
 
 A drawn background the app saves itself is `Library/Application Support/at_elements/bgs/<millis>.zip`, chooser name `usermade:<millis>`, entries `bg.png` and `thumb.png`.
