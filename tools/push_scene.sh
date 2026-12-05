@@ -2,9 +2,8 @@
 # Push .ats scene archives into zalivka.animation's saved folder.
 #
 # Defaults to the booted Simulator (instant local cp).
-# Pass --device (or -d [device-name-or-id]) to push to a physical iPad/iPhone
-# in a single devicectl call (one tunnel handshake for all files, skipping
-# unmodified files automatically).
+# Pass --device (or -d [device-name-or-id]) to push to a physical iPad/iPhone,
+# one copy operation per file.
 #
 # Examples:
 #   tools/push_scene.sh solargoons yellowbig
@@ -90,14 +89,15 @@ if [[ "$MODE" == "sim" ]]; then
   mkdir -p "$DEST"
   cp -v "${FILES[@]}" "$DEST/"
 else
-  SOURCE_ARGS=()
+  # devicectl copies each source TO the destination path, not INTO the destination
+  # directory: --destination "$SAVED_SUBDIR" writes a file called "saved" that
+  # SavedScenes never looks at. Pass the full path per file.
   for f in "${FILES[@]}"; do
-    SOURCE_ARGS+=(--source "$f")
+    xcrun devicectl device copy to \
+      --device "$DEVICE" \
+      --domain-type appDataContainer \
+      --domain-identifier "$BUNDLE_ID" \
+      --source "$f" \
+      --destination "$SAVED_SUBDIR/$(basename "$f")"
   done
-  xcrun devicectl device copy to \
-    --device "$DEVICE" \
-    --domain-type appDataContainer \
-    --domain-identifier "$BUNDLE_ID" \
-    "${SOURCE_ARGS[@]}" \
-    --destination "$SAVED_SUBDIR"
 fi
