@@ -4,6 +4,7 @@ import SwiftUI
 struct SavedScenesScreen: View {
     var body: some View {
         SavedScenesGrid(showsChrome: true)
+            .analyticsScreen("saved_scenes")
     }
 }
 

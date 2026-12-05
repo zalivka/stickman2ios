@@ -66,6 +66,7 @@ struct SpeedEffectsScreen: View {
         .ignoresSafeArea(edges: [.horizontal, .bottom])
         .modifier(StatusBarClearance())
         .toolbar(.hidden, for: .navigationBar)
+        .analyticsScreen("speed_effects")
         .onAppear(perform: open)
         .onDisappear(perform: dismissGenerate)
         .onReceive(Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()) { _ in

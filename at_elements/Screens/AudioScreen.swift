@@ -113,6 +113,7 @@ struct AudioScreen: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .analyticsScreen("audio_editor")
         .onAppear(perform: seedLibraryIfNeeded)
         .onDisappear {
             onStopPreview()

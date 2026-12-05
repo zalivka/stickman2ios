@@ -19,8 +19,10 @@ struct LandingScreen: View {
                     switch tab {
                     case .make:
                         MakePane()
+                            .analyticsScreen("landing_make")
                     case .load:
                         SavedScenesGrid(showsChrome: false)
+                            .analyticsScreen("landing_load")
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

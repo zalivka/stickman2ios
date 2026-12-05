@@ -243,6 +243,7 @@ struct SkeletonScreen: View {
         .ignoresSafeArea(edges: [.horizontal, .bottom])
         .modifier(StatusBarClearance())
         .accessibilityLabel(title)
+        .analyticsScreen("skeleton_editor")
         .onAppear(perform: loadIfNeeded)
         .fullScreenCover(item: $previewTicket) { _ in
             previewScreen
@@ -296,6 +297,7 @@ struct SkeletonScreen: View {
                 }
             )
             .presentationBackground(.clear)
+            .analyticsScreen("bonepaper_draw")
         }
         .sheet(item: $pointProps) { draft in
             EditPointDialog(

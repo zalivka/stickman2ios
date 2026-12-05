@@ -5,11 +5,35 @@ Host: `https://us.i.posthog.com`.
 
 Automatic SDK capture:
 - `captureApplicationLifecycleEvents = true` (default) → PostHog automatically sends `Application Installed`, `Application Updated`, `Application Opened`, `Application Backgrounded`.
-- `captureScreenViews = false` → no automatic `$screen` swizzling.
+- `captureScreenViews = false` → no automatic UIKit `$screen` swizzling; screens are tracked explicitly via `.analyticsScreen(_ name:)` (`Analytics.pushScreen` / `Analytics.popScreen`).
+- `rageClickConfig.enabled = false` → rageclick autocapture disabled (rapid frame stepping / drawing triggers false positives).
 
 ---
 
-## 1. Super-Properties (Registered on Every Event)
+## 1. Screen Names (`$screen` / `$screen_name`)
+
+Tracked via `.analyticsScreen(...)` in `at_elements/App/Analytics.swift`. Maintaining an internal stack restores the parent screen context when `fullScreenCover` modals dismiss:
+
+| Screen Name | View |
+| :--- | :--- |
+| `landing_make` | `LandingScreen` (MAKE tab) |
+| `landing_load` | `LandingScreen` (LOAD tab) |
+| `saved_scenes` | `SavedScenesScreen` |
+| `scene_editor` | `SceneEditorScreen` |
+| `custom_items_list` | `CustomItemsListScreen` |
+| `skeleton_editor` | `SkeletonScreen` |
+| `skeleton_preview` | `SkeletonPreviewScreen` |
+| `bonepaper_draw` | `BonePaperScreen` (from `SkeletonScreen`) |
+| `bonepaper_draw_bg` | `BonePaperScreen` (from `BgAnimatorScreen`) |
+| `camera_animator` | `CameraAnimatorScreen` |
+| `bg_animator` | `BgAnimatorScreen` |
+| `audio_editor` | `AudioScreen` |
+| `speed_effects` | `SpeedEffectsScreen` |
+| `fullscreen_preview` | `FullscreenPreviewScreen` |
+
+---
+
+## 2. Super-Properties (Registered on Every Event)
 
 Registered in `Analytics.boot()` and refreshed via `Analytics.refreshSuperProperties()` whenever monetization/entitlement state changes:
 

@@ -155,6 +155,7 @@ struct SceneEditorScreen: View {
                 }
         } else {
             editorReady
+                .analyticsScreen("scene_editor")
         }
     }
 

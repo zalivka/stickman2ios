@@ -236,6 +236,7 @@ struct BgAnimatorScreen: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .analyticsScreen("bg_animator")
         .fullScreenCover(isPresented: $showingPreview) {
             FullscreenPreviewScreen(source: scene, assets: assets, backgrounds: backgrounds)
         }
@@ -325,6 +326,7 @@ struct BgAnimatorScreen: View {
                     }
                 }
             }
+            .analyticsScreen("bonepaper_draw_bg")
         }
     }
 

@@ -70,6 +70,7 @@ struct FullscreenPreviewScreen: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .analyticsScreen("fullscreen_preview")
         .onAppear(perform: startGenerate)
         .onDisappear(perform: dismissGenerate)
         .onReceive(Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()) { _ in

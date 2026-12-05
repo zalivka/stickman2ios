@@ -168,6 +168,7 @@ struct CameraAnimatorScreen: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .analyticsScreen("camera_animator")
         .fullScreenCover(isPresented: $showingPreview) {
             FullscreenPreviewScreen(source: scene, assets: assets, backgrounds: backgrounds)
         }

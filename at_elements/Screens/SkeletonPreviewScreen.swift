@@ -71,5 +71,6 @@ struct SkeletonPreviewScreen: View {
         .ignoresSafeArea(edges: [.horizontal, .bottom])
         .modifier(StatusBarClearance())
         .toolbar(.hidden, for: .navigationBar)
+        .analyticsScreen("skeleton_preview")
     }
 }

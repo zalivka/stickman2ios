@@ -60,6 +60,7 @@ struct CustomItemsListScreen: View {
         .modifier(StatusBarClearance())
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
+        .analyticsScreen("custom_items_list")
         .onAppear {
             items = CustomItems.collect()
             Task {
