@@ -10,6 +10,7 @@ enum SideMenuAction: String {
     case audio
     case speedEffects
     case assets
+    case autosave
     case debug
     case settings
 }
@@ -35,6 +36,7 @@ struct SideMenu: View {
                 row(.speedEffects, "Speed effects", "speedometer")
                 #if DEBUG
                 row(.assets, "Assets", "photo.on.rectangle.angled")
+                row(.autosave, "Autosave now", "clock.arrow.circlepath")
                 row(.debug, "Debug", "ladybug")
                 #endif
                 divider

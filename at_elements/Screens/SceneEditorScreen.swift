@@ -95,6 +95,7 @@ struct SceneEditorScreen: View {
     private static let leaveGraceSeconds = 10.0
     @State private var savedSceneSnapshot: StickmanScene
     @StateObject private var videoExport = VideoExport()
+    @State private var autosaver = SceneAutosaver()
     @ObservedObject private var clipboard = CopyPasteBuffer.shared
     @StateObject private var undo = SceneUndo()
     @State private var frameInsertFlash = 0
@@ -156,6 +157,7 @@ struct SceneEditorScreen: View {
         } else {
             editorReady
                 .analyticsScreen("scene_editor")
+                .onAppear { autosaver.resetInterval() }
         }
     }
 
@@ -228,6 +230,7 @@ struct SceneEditorScreen: View {
                     },
                     onPoseEdit: applyCanvasPoseEdit,
                     onPoseEditEnded: {
+                        autosaveCheckpoint()
                         scaleStartByFrame.removeAll()
                         do {
                             try retweenSelectedAfterPoseEdit(frames: rearrangeFrames)
@@ -274,6 +277,7 @@ struct SceneEditorScreen: View {
                     onPick: insert,
                     onClose: { showingInsert = false },
                     onCreateItems: {
+                        autosaveCheckpoint()
                         Analytics.event("item_constructor_opened", ["source": "editor"])
                         showingCreateItems = true
                     }
@@ -386,6 +390,9 @@ struct SceneEditorScreen: View {
                     mode: $mode,
                     onLeaveRange: {
                         undo.clearRangeBaseline()
+                    },
+                    onFrameChanged: {
+                        autosaveCheckpoint()
                     },
                     onNextAtEnd: addFrame,
                     onHoldCopy: copyHeldStructure,
@@ -766,6 +773,9 @@ struct SceneEditorScreen: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                autosaveCheckpoint(force: true)
+            }
             if phase == .background, videoExport.phase == .saving {
                 videoExport.cancel()
             }
@@ -776,11 +786,22 @@ struct SceneEditorScreen: View {
         }
     }
 
+    private func autosaveCheckpoint(force: Bool = false) {
+        autosaver.save(
+            scene: scene,
+            assets: assets,
+            backgrounds: backgrounds,
+            tutorial: tutorialStep != nil,
+            force: force
+        )
+    }
+
     private func play() {
         if scene.frames.count < 2 {
             showToast("Add more frames")
             return
         }
+        autosaveCheckpoint()
         previewFinishesTutorial = tutorialStep == .play
         if tutorialStep == .play {
             tutorialStep = nil
@@ -1931,6 +1952,7 @@ struct SceneEditorScreen: View {
             scenePropsSheet = .edit
         }
         if action == .camera {
+            autosaveCheckpoint()
             showingCamera = true
         }
         if action == .audio {
@@ -1941,6 +1963,7 @@ struct SceneEditorScreen: View {
             showingAudio = true
         }
         if action == .background {
+            autosaveCheckpoint()
             showingBackground = true
         }
         if action == .speedEffects {
@@ -1948,10 +1971,14 @@ struct SceneEditorScreen: View {
                 showToast("Add more frames first")
                 return
             }
+            autosaveCheckpoint()
             showingSpeedEffects = true
         }
         if action == .assets {
             showingAssetsLibrary = true
+        }
+        if action == .autosave {
+            autosaveCheckpoint(force: true)
         }
         if action == .debug || action == .settings {
             showingSettings = true

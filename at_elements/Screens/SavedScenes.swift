@@ -1,13 +1,33 @@
 import Foundation
 
 enum SavedScenes {
+    enum Kind {
+        case saved
+        case demo
+        case autosaved
+
+        var source: String {
+            switch self {
+            case .saved: return "saved"
+            case .demo: return "demo"
+            case .autosaved: return "autosaved"
+            }
+        }
+
+        /// Recovery archives must not silently overwrite a manually named project.
+        func savedName(_ name: String) -> String? {
+            self == .saved ? name : nil
+        }
+    }
+
     struct Item: Identifiable {
         var id: String { cacheKey }
         var name: String
         var url: URL
         var mtime: TimeInterval
-        var isDemo: Bool = false
-        var cacheKey: String { "\(isDemo ? "demo" : "saved"):\(url.path)|\(mtime)" }
+        var kind: Kind = .saved
+        var cacheKey: String { "\(kind.source):\(url.path)|\(mtime)" }
+        var isDemo: Bool { kind == .demo }
     }
 
     static func collect() -> [Item] {
@@ -15,29 +35,36 @@ enum SavedScenes {
     }
 
     static func collectSaved() -> [Item] {
-        let dir = SceneSaver.savedDirectory()
-        let fm = FileManager.default
-        if !fm.fileExists(atPath: dir.path) {
-            return []
-        }
-        let urls: [URL]
-        do {
-            urls = try fm.contentsOfDirectory(
-                at: dir,
-                includingPropertiesForKeys: [.contentModificationDateKey],
-                options: [.skipsHiddenFiles]
-            )
-        } catch {
-            return []
-        }
-        return items(from: urls.filter { $0.pathExtension.lowercased() == SceneSaver.ext }, isDemo: false)
+        collect(directory: SceneSaver.savedDirectory(), kind: .saved)
     }
 
     static func collectDemos() -> [Item] {
         guard let urls = Bundle.main.urls(forResourcesWithExtension: SceneSaver.ext, subdirectory: "demo") else {
             return []
         }
-        return items(from: urls, isDemo: true).sorted { $0.name < $1.name }
+        return items(from: urls, kind: .demo).sorted { $0.name < $1.name }
+    }
+
+    static func collectAutosaved() -> [Item] {
+        collect(directory: SceneAutosaver.directory(), kind: .autosaved)
+    }
+
+    static func collect(directory: URL, kind: Kind) -> [Item] {
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: directory.path) {
+            return []
+        }
+        do {
+            let urls = try fm.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: [.contentModificationDateKey],
+                options: [.skipsHiddenFiles]
+            )
+            return items(from: urls.filter { $0.pathExtension.lowercased() == SceneSaver.ext }, kind: kind)
+        } catch {
+            ToastCenter.show("Could not list \(kind.source) scenes: \(error.localizedDescription)")
+            return []
+        }
     }
 
     /// True when saving `rawName` will overwrite an existing file in `savedDirectory()` or when
@@ -70,7 +97,7 @@ enum SavedScenes {
         return (try? ZipStore.dataThrowing(named: thumbName, in: zip)) != nil
     }
 
-    private static func items(from urls: [URL], isDemo: Bool) -> [Item] {
+    private static func items(from urls: [URL], kind: Kind) -> [Item] {
         let items = urls.compactMap { url -> Item? in
             let name = url.deletingPathExtension().lastPathComponent
             if name.hasPrefix("~") || name.hasPrefix("best_") {
@@ -82,7 +109,7 @@ enum SavedScenes {
             let mtime = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
                 .contentModificationDate?
                 .timeIntervalSince1970 ?? 0
-            return Item(name: name, url: url, mtime: mtime, isDemo: isDemo)
+            return Item(name: name, url: url, mtime: mtime, kind: kind)
         }
         return items.sorted {
             if $0.mtime != $1.mtime {

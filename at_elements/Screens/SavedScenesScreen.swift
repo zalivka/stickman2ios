@@ -3,166 +3,98 @@ import SwiftUI
 
 struct SavedScenesScreen: View {
     var body: some View {
-        SavedScenesGrid(showsChrome: true)
-            .analyticsScreen("saved_scenes")
+        NavigationStack {
+            LandingProjectsGrid()
+                .navigationTitle("Saved Scenes")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(LandingScreen.rail, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbarColorScheme(.dark, for: .navigationBar)
+        }
+        .analyticsScreen("saved_scenes")
     }
 }
 
-/// Android `SavedFragment` grid. Landing LOAD embeds this without the nav chrome.
-struct SavedScenesGrid: View {
-    var showsChrome = true
+/// Android `newlanding` SavedFragment: recovery, user projects, then demos.
+struct LandingProjectsGrid: View {
+    /// The landing owns scene navigation so every creation tool shares one opener.
+    var onOpen: ((SavedScenes.Item) -> Void)?
     @State private var savedItems: [SavedScenes.Item] = []
     @State private var demoItems: [SavedScenes.Item] = []
+    @State private var autosavedItems: [SavedScenes.Item] = []
     @StateObject private var opener = SceneOpener()
-    @State private var openNewCartoon = false
-    @State private var showingSlotsFullAlert = false
-    @State private var showingPaywall = false
     @State private var shareItem: SavedScenes.Item?
     @State private var deleteItem: SavedScenes.Item?
-    private let thumbWidth: CGFloat = 160
-    private let thumbHeight: CGFloat = 64
-    private let gridSpacing: CGFloat = 8
 
-    private var isSlotsFull: Bool {
-        AppSettings.limitProjectSlots && savedItems.count >= AppSettings.defaultMaxProjectSlots
-    }
-
-    private var ghostSlotIndices: [Int] {
-        guard AppSettings.limitProjectSlots else { return [] }
-        let maxSlots = AppSettings.defaultMaxProjectSlots
-        guard savedItems.count < maxSlots else { return [] }
-        return Array((savedItems.count + 1)...maxSlots)
+    init(onOpen: ((SavedScenes.Item) -> Void)? = nil) {
+        self.onOpen = onOpen
     }
 
     var body: some View {
         GeometryReader { proxy in
-            let columns = max(Int((proxy.size.width - 16 + gridSpacing) / (thumbWidth + gridSpacing)), 1)
-            let gridWidth = CGFloat(columns) * thumbWidth + CGFloat(max(columns - 1, 0)) * gridSpacing
-            let sidePad = max((proxy.size.width - gridWidth) / 2, 8)
-            let gridColumns = Array(repeating: GridItem(.fixed(thumbWidth), spacing: gridSpacing), count: columns)
+            let count = max(Int(proxy.size.width / 160), 1)
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: count)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if AppSettings.limitProjectSlots {
-                        savedHeaderBar
-                            .padding(.horizontal, sidePad)
-                            .padding(.top, 10)
-                            .padding(.bottom, 8)
-                    }
-                    LazyVGrid(columns: gridColumns, spacing: gridSpacing) {
-                        Button {
-                            if isSlotsFull {
-                                Analytics.event("slots_limit_hit", [
-                                    "location": "load_grid",
-                                    "saved_count": savedItems.count
-                                ])
-                                showingSlotsFullAlert = true
-                            } else if opener.loadingName == nil {
-                                Analytics.event("scene_opened", [
-                                    "source": "new",
-                                    "frames_number": 1
-                                ])
-                                openNewCartoon = true
-                            }
-                        } label: {
-                            NewCartoonSlotCell(
-                                isFull: isSlotsFull,
-                                maxSlots: AppSettings.defaultMaxProjectSlots,
-                                width: thumbWidth,
-                                height: thumbHeight
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("savedScenes_newCartoon")
-
-                        ForEach(savedItems) { item in
-                            Button {
-                                opener.open(item.name, source: "saved", savedName: item.name) {
-                                    try SceneLoader.load(url: item.url)
-                                }
-                            } label: {
-                                SavedSceneCell(item: item, width: thumbWidth, height: thumbHeight)
-                            }
-                            .buttonStyle(.plain)
-                            .contentShape(Rectangle())
-                            .accessibilityIdentifier("savedScene_\(item.name)")
-                            .contextMenu {
-                                Button("Share") {
-                                    Analytics.event("scene_shared")
-                                    shareItem = item
-                                }
-                                Button("Delete", role: .destructive) { deleteItem = item }
-                            }
-                        }
-
-                        ForEach(ghostSlotIndices, id: \.self) { slotNumber in
-                            GhostSlotCell(
-                                slotNumber: slotNumber,
-                                maxSlots: AppSettings.defaultMaxProjectSlots,
-                                showsChrome: showsChrome,
-                                width: thumbWidth,
-                                height: thumbHeight
-                            )
-                            .accessibilityIdentifier("savedScenes_ghostSlot_\(slotNumber)")
-                        }
-                    }
-                    .padding(.top, AppSettings.limitProjectSlots ? 0 : 10)
-                    .padding(.horizontal, sidePad)
-
-                    if !demoItems.isEmpty {
-                        demosSeparator
-                            .padding(.horizontal, sidePad)
-                            .padding(.top, 18)
-                            .padding(.bottom, 10)
-
-                        LazyVGrid(columns: gridColumns, spacing: gridSpacing) {
-                            ForEach(demoItems) { item in
-                                Button {
-                                    opener.open(item.name, source: "demo") {
-                                        try SceneLoader.load(url: item.url)
+                    if !autosavedItems.isEmpty {
+                        LandingSectionHeader("AUTOSAVED", topPadding: 8)
+                        ScrollView(.horizontal) {
+                            HStack(spacing: 10) {
+                                ForEach(Array(autosavedItems.enumerated()), id: \.element.id) { index, item in
+                                    Button { open(item) } label: {
+                                        AutosavedSceneCell(item: item, isLatest: index == 0)
                                     }
-                                } label: {
-                                    SavedSceneCell(item: item, width: thumbWidth, height: thumbHeight)
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("autosavedScene_\(item.name)")
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("demoScene_\(item.name)")
                             }
                         }
-                        .padding(.horizontal, sidePad)
+                        .scrollIndicators(.hidden)
+                        .frame(height: 60)
+                        .padding(.bottom, 10)
+                    }
+                    if !savedItems.isEmpty {
+                        LandingSectionHeader("SAVED")
+                        LazyVGrid(columns: columns, spacing: 0) {
+                            ForEach(savedItems) { item in
+                                sceneButton(item)
+                                    .accessibilityIdentifier("savedScene_\(item.name)")
+                                    .contextMenu {
+                                        Button("Open") { open(item) }
+                                        Button("Share") {
+                                            Analytics.event("scene_shared")
+                                            shareItem = item
+                                        }
+                                        Button("Delete", role: .destructive) { deleteItem = item }
+                                    }
+                            }
+                        }
+                    }
+                    if !demoItems.isEmpty {
+                        LandingSectionHeader("DEMOS")
+                            .accessibilityIdentifier("savedScenes_demosSeparator")
+                        LazyVGrid(columns: columns, spacing: 0) {
+                            ForEach(demoItems) { item in
+                                sceneButton(item)
+                                    .accessibilityIdentifier("demoScene_\(item.name)")
+                            }
+                        }
                     }
                 }
+                .padding(.horizontal, 12)
+                .padding(.top, 4)
                 .padding(.bottom, 16)
             }
         }
-        .background((showsChrome ? Color.white : LandingScreen.pane).ignoresSafeArea())
-        .modifier(SavedScenesChrome(enabled: showsChrome))
+        .background(LandingScreen.pane.ignoresSafeArea())
         .sceneLoadingOverlay(name: opener.loadingName)
         .sceneEditorDestination(opener)
-        .navigationDestination(isPresented: $openNewCartoon) {
-            SceneEditorScreen(
-                scene: .empty(),
-                assets: UnitAssets(),
-                backgrounds: BackgroundAssets()
-            )
-        }
-        .onAppear {
-            reload()
-        }
+        .onAppear(perform: reload)
         .onReceive(NotificationCenter.default.publisher(for: .savedScenesDidChange)) { _ in
             reload()
         }
         .sheet(item: $shareItem) { item in
             ActivityShareSheet(url: item.url)
-        }
-        .sheet(isPresented: $showingPaywall) {
-            PaywallSheet(source: "slots_limit_grid")
-        }
-        .alert("Need More Space?", isPresented: $showingSlotsFullAlert) {
-            Button("Upgrade to Pro") {
-                showingPaywall = true
-            }
-            Button("Got It", role: .cancel) {}
-        } message: {
-            Text("You can hold any saved cartoon to delete it and make room, or upgrade to Pro to save as many cartoons as you want.")
         }
         .alert(
             "Delete “\(deleteItem?.name ?? "")”?",
@@ -172,9 +104,7 @@ struct SavedScenesGrid: View {
             )
         ) {
             Button("Delete", role: .destructive) {
-                if let item = deleteItem {
-                    confirmDelete(item)
-                }
+                if let item = deleteItem { confirmDelete(item) }
             }
             Button("Cancel", role: .cancel) { deleteItem = nil }
         } message: {
@@ -182,39 +112,28 @@ struct SavedScenesGrid: View {
         }
     }
 
-    private var savedHeaderBar: some View {
-        let maxSlots = AppSettings.defaultMaxProjectSlots
-        let isFull = savedItems.count >= maxSlots
-        let labelColor = showsChrome ? Color.black.opacity(0.6) : Color.white.opacity(0.65)
-        let badgeColor = isFull ? Color(red: 0xD9 / 255, green: 0x38 / 255, blue: 0x3A / 255) : labelColor
-        return HStack(spacing: 8) {
-            Text("SAVED PROJECTS")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(labelColor)
-            Spacer()
-            Text("\(savedItems.count) / \(maxSlots) FREE")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(badgeColor)
+    private func sceneButton(_ item: SavedScenes.Item) -> some View {
+        Button { open(item) } label: {
+            SavedSceneCell(item: item)
         }
+        .buttonStyle(.plain)
+        .contentShape(Rectangle())
     }
 
-    private var demosSeparator: some View {
-        let lineColor = showsChrome ? Color.black.opacity(0.18) : Color.white.opacity(0.22)
-        let textColor = showsChrome ? Color.black.opacity(0.55) : Color.white.opacity(0.65)
-        return HStack(spacing: 10) {
-            Text("DEMOS")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(textColor)
-            Rectangle()
-                .fill(lineColor)
-                .frame(height: 1)
+    private func open(_ item: SavedScenes.Item) {
+        if let onOpen {
+            onOpen(item)
+            return
         }
-        .accessibilityIdentifier("savedScenes_demosSeparator")
+        opener.open(item.name, source: item.kind.source, savedName: item.kind.savedName(item.name)) {
+            try SceneLoader.load(url: item.url)
+        }
     }
 
     private func reload() {
         savedItems = SavedScenes.collectSaved()
         demoItems = SavedScenes.collectDemos()
+        autosavedItems = SavedScenes.collectAutosaved()
     }
 
     private func confirmDelete(_ item: SavedScenes.Item) {
@@ -228,110 +147,101 @@ struct SavedScenesGrid: View {
     }
 }
 
-private struct SavedScenesChrome: ViewModifier {
-    var enabled: Bool
+private struct LandingSectionHeader: View {
+    let title: String
+    var topPadding: CGFloat = 12
 
-    func body(content: Content) -> some View {
-        if enabled {
-            content
-                .navigationTitle("Saved Scenes")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(Color.white, for: .navigationBar)
-                .toolbarBackground(.visible, for: .navigationBar)
-                .toolbarColorScheme(.light, for: .navigationBar)
-        } else {
-            content
-        }
+    init(_ title: String, topPadding: CGFloat = 12) {
+        self.title = title
+        self.topPadding = topPadding
     }
-}
-
-private struct NewCartoonSlotCell: View {
-    let isFull: Bool
-    let maxSlots: Int
-    let width: CGFloat
-    let height: CGFloat
-
-    private static let fullRed = Color(red: 0xD9 / 255, green: 0x38 / 255, blue: 0x3A / 255)
 
     var body: some View {
-        VStack(spacing: 4) {
-            if isFull {
-                Text("\(maxSlots) / \(maxSlots) Slots Full")
-                    .font(.system(size: 14, weight: .bold))
-                Text("Get more space →")
-                    .font(.system(size: 12, weight: .semibold))
-                    .opacity(0.92)
-                    .lineLimit(1)
-            } else {
-                HStack(spacing: 6) {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 16, weight: .bold))
-                    Text("New cartoon")
-                        .font(.system(size: 15, weight: .bold))
-                }
-            }
-        }
-        .foregroundStyle(isFull ? Color.white : Color.black)
-        .frame(width: width, height: height)
-        .background(isFull ? Self.fullRed : SkeletonChrome.boneNew)
-        .clipped()
-    }
-}
-
-private struct GhostSlotCell: View {
-    let slotNumber: Int
-    let maxSlots: Int
-    let showsChrome: Bool
-    let width: CGFloat
-    let height: CGFloat
-
-    var body: some View {
-        let strokeColor = showsChrome ? Color.black.opacity(0.22) : Color.white.opacity(0.22)
-        let fillColor = showsChrome ? Color.black.opacity(0.03) : Color.white.opacity(0.04)
-        let textColor = showsChrome ? Color.black.opacity(0.4) : Color.white.opacity(0.4)
-        ZStack {
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(fillColor)
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .strokeBorder(
-                    strokeColor,
-                    style: StrokeStyle(lineWidth: 1, dash: [5, 4])
-                )
-            VStack(spacing: 2) {
-                Text("Free slot \(slotNumber) of \(maxSlots)")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(textColor)
-                Text("Empty")
-                    .font(.system(size: 11))
-                    .foregroundStyle(textColor.opacity(0.8))
-            }
-        }
-        .frame(width: width, height: height)
+        Text(title)
+            .font(.system(size: 11, weight: .bold))
+            .tracking(0.66)
+            .foregroundStyle(.white.opacity(0.58))
+            .padding(.top, topPadding)
+            .padding(.bottom, 6)
     }
 }
 
 private struct SavedSceneCell: View {
     let item: SavedScenes.Item
-    let width: CGFloat
-    let height: CGFloat
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
+        Color(red: 0x2a / 255, green: 0x2b / 255, blue: 0x36 / 255)
+            .overlay {
+                KFImage.dataProvider(SavedSceneThumbProvider(item: item))
+                    .fade(duration: 0.2)
+                    .cancelOnDisappear(true)
+                    .resizable()
+                    .scaledToFill()
+            }
+            .overlay(alignment: .bottomLeading) {
+                Text(item.name)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(red: 0x16 / 255, green: 0x17 / 255, blue: 0x1f / 255).opacity(0.53))
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 64)
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(.white.opacity(0.10), lineWidth: 1)
+        }
+        .padding(4)
+    }
+}
+
+private struct AutosavedSceneCell: View {
+    let item: SavedScenes.Item
+    let isLatest: Bool
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color(red: 0x2b / 255, green: 0x2c / 255, blue: 0x38 / 255)
             KFImage.dataProvider(SavedSceneThumbProvider(item: item))
-                .fade(duration: 0.2)
+                .fade(duration: 0.1)
                 .cancelOnDisappear(true)
                 .resizable()
                 .scaledToFill()
-                .frame(width: width, height: height)
+                .frame(width: 54, height: 54)
                 .clipped()
-            Text(item.name)
-                .font(.system(size: 15))
-                .foregroundStyle(.white)
-                .padding(5)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(red: 34 / 255, green: 34 / 255, blue: 34 / 255).opacity(0x55 / 255))
+            Text(item.relativeTime)
+                .font(.system(size: 9.5, weight: .bold))
+                .foregroundStyle(Color(red: 0xe2 / 255, green: 0xe4 / 255, blue: 0xec / 255))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .frame(height: 16)
+                .padding(.horizontal, 2)
+                .background(Color(red: 0x16 / 255, green: 0x17 / 255, blue: 0x1f / 255).opacity(0.78))
         }
-        .frame(width: width, height: height)
-        .clipped()
+        .frame(width: 54, height: 54)
+        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .stroke(
+                    isLatest ? Color(red: 0x99 / 255, green: 0xc9 / 255, blue: 0x3c / 255).opacity(0.75) : .white.opacity(0.18),
+                    lineWidth: isLatest ? 1.5 : 1
+                )
+        }
+    }
+}
+
+private extension SavedScenes.Item {
+    var relativeTime: String {
+        let minutes = max(Int((Date().timeIntervalSince1970 - mtime) / 60), 0)
+        if minutes < 1 { return "Just now" }
+        if minutes < 60 { return "\(minutes)m ago" }
+        let hours = minutes / 60
+        if hours < 24 { return "\(hours)h ago" }
+        let days = hours / 24
+        return days == 1 ? "Yesterday" : "\(days)d ago"
     }
 }

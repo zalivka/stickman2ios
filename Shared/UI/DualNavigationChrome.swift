@@ -7,6 +7,8 @@ struct DualNavigationChrome: View {
     @Binding var range: ClosedRange<Int>
     @Binding var mode: DualNavigation.Mode
     var onLeaveRange: (() -> Void)? = nil
+    /// The editor saves the state reached by Next/Previous, not just the frame cursor.
+    var onFrameChanged: (() -> Void)? = nil
     /// Android `MainEditor.onNextFramePressed` when `isEnd()` — clone the last frame.
     var onNextAtEnd: (() -> Void)? = nil
     /// Android `copyTouchHeldStructureToFrameIfNoConflicts` after a next/prev tap.
@@ -54,6 +56,7 @@ struct DualNavigationChrome: View {
                 currentIndex = max(0, currentIndex - 1)
                 if currentIndex != source {
                     onHoldCopy?(source, currentIndex)
+                    onFrameChanged?()
                 }
             } longPress: {
                 currentIndex = SeekFramesBar.prevPage(
@@ -91,11 +94,13 @@ struct DualNavigationChrome: View {
             onNextAtEnd?()
             if currentIndex != source {
                 onHoldCopy?(source, currentIndex)
+                onFrameChanged?()
             }
             return
         }
         currentIndex += 1
         onHoldCopy?(source, currentIndex)
+        onFrameChanged?()
         onNextAdvanced?()
     }
 

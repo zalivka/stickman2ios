@@ -35,7 +35,8 @@ enum SceneSaver {
         scene: StickmanScene,
         assets: UnitAssets,
         backgrounds: BackgroundAssets,
-        name rawName: String
+        name rawName: String,
+        directory: URL? = nil
     ) throws -> String {
         if !isGoodFileName(rawName) {
             throw SceneLoadError(message: "SceneSaver illegal name '\(rawName)'")
@@ -99,7 +100,8 @@ enum SceneSaver {
             files.append((name: "fonts/\(font.file)", data: font.data))
         }
         let zip = try ZipStore.archive(files)
-        let dir = try ensureSavedDirectory()
+        let dir = directory ?? savedDirectory()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("\(name).\(Self.ext)")
         let fm = FileManager.default
         if fm.fileExists(atPath: url.path) {
@@ -163,12 +165,6 @@ enum SceneSaver {
             }
         }
         return "\(Int((Date().timeIntervalSince1970 * 1000).rounded(.towardZero)))"
-    }
-
-    private static func ensureSavedDirectory() throws -> URL {
-        let dir = savedDirectory()
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
     }
 
     private static func metadata(name: String, scene: StickmanScene) throws -> Data {
