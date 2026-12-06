@@ -718,6 +718,27 @@ struct StickmanFrame {
         units[index].arrange = newArrange
     }
 
+    mutating func moveToDrawOrderIndex(unitNamed name: String, newIndex: Int) throws {
+        var order = units.sorted {
+            if $0.arrange != $1.arrange { return $0.arrange < $1.arrange }
+            return $0.name < $1.name
+        }
+        guard newIndex >= 0 && newIndex < order.count else {
+            throw SceneLoadError(message: "StickmanFrame \(id) draw order index \(newIndex) out of \(order.count)")
+        }
+        guard let index = order.firstIndex(where: { $0.name == name }) else {
+            throw SceneLoadError(message: "StickmanFrame \(id) missing unit '\(name)'")
+        }
+        let unit = order.remove(at: index)
+        order.insert(unit, at: newIndex)
+        for (arrange, ordered) in order.enumerated() {
+            guard let unitIndex = units.firstIndex(where: { $0.name == ordered.name }) else {
+                throw SceneLoadError(message: "StickmanFrame \(id) missing ordered unit '\(ordered.name)'")
+            }
+            units[unitIndex].arrange = arrange
+        }
+    }
+
     mutating func moveUnitToMaster(named name: String) throws {
         guard let index = units.firstIndex(where: { $0.name == name }) else {
             throw SceneLoadError(message: "StickmanFrame \(id) missing unit '\(name)'")
