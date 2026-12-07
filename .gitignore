@@ -64,6 +64,7 @@ fastlane/test_output
 .DS_Store
 
 # Python tooling (tools/bonepaper_gen)
+.venv
 .venv/
 __pycache__/
 # Generated tool output (make_beeps_* scene builders)

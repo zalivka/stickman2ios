@@ -1,0 +1,13 @@
+---
+description: Use the project .venv Python interpreter for all Python commands and scripts
+alwaysApply: true
+---
+
+# Python virtual environment
+
+Use `.venv/bin/python` (in the repo root) for every Python script or one-liner — never bare `python` or `python3`, which lacks `numpy`, `pillow`, `scipy`, `shapely`, and `opencv-python-headless`.
+
+- Dependencies are tracked in the root `requirements.txt`.
+- On a fresh checkout, create the environment with:
+  `python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt`
+- `tools/bonepaper_gen/.venv` points to the same environment so commands run from `tools/bonepaper_gen/` with `.venv/bin/python` keep working.
