@@ -71,8 +71,9 @@ Registered in `Analytics.boot()` and refreshed via `Analytics.refreshSuperProper
 | Event | Properties | Where | Trigger | Android parity |
 | :--- | :--- | :--- | :--- | :--- |
 | `slots_limit_hit` | `location: "load_grid" \| "save_sheet"`, `saved_count: Int` | `SavedScenesScreen.swift`, `SceneEditorScreen.swift` | Free user hits the 6-slot cap | — |
+| `export_limit_hit` | `frames_number: Int` | `SceneEditorScreen.swift` | Free user attempts to export a scene longer than 50 keyframes | — |
 | `save_override_recent` | `slots_full: Bool` | `SceneEditorScreen.swift` (`SaveProjectSheet`) | User confirms overriding a recent saved scene | — |
-| `paywall_shown` | `source: "landing" \| "slots_limit_grid" \| "slots_limit_save" \| "settings"` | `PaywallSheet.swift` | Paywall sheet appears | — |
+| `paywall_shown` | `source: "landing" \| "slots_limit_grid" \| "slots_limit_save" \| "item_slots_limit_save" \| "item_slots_limit_copy" \| "export_frames_limit" \| "settings"` | `PaywallSheet.swift` | Paywall sheet appears | — |
 | `paywall_dismissed` | `source: String` | `PaywallSheet.swift` | Paywall sheet closes without purchase/restore tap | — |
 | `purchase_started` | `product_id: String`, `source: String` | `PaywallSheet.swift` | User taps Unlock Pro | — |
 | `purchased` | `product_id: String`, `source: String` | `PaywallSheet.swift` (DEBUG dummy; move to StoreKit 2 verified handler when IAP ships) | Purchase succeeds | `TrialSubsActivity.java` |

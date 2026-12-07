@@ -72,7 +72,8 @@ struct SceneEditorScreen: View {
     @State private var stretchHold = false
     @State private var showingSave = false
     @State private var showingSlotsFullAlert = false
-    @State private var showingPaywall = false
+    @State private var showingExportLimitAlert = false
+    @State private var paywallSource: String? = nil
     @State private var saveName = ""
     @State private var saveError = ""
     @State private var lastSavedName: String?
@@ -588,16 +589,32 @@ struct SceneEditorScreen: View {
                 onOverride: { replaced in confirmSave(replacing: replaced) }
             )
         }
-        .sheet(isPresented: $showingPaywall) {
-            PaywallSheet(source: "slots_limit_save")
+        .sheet(isPresented: Binding(
+            get: { paywallSource != nil },
+            set: { if !$0 { paywallSource = nil } }
+        )) {
+            if let source = paywallSource {
+                PaywallSheet(source: source)
+            }
         }
         .alert("Need More Space?", isPresented: $showingSlotsFullAlert) {
             Button("Upgrade to Pro") {
-                showingPaywall = true
+                paywallSource = "slots_limit_save"
             }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("You've reached the limit of \(AppSettings.defaultMaxProjectSlots) saved cartoons. Upgrade to Pro to save more cartoons, or override one of your recent cartoons.")
+        }
+        .alert("Export Limit Reached", isPresented: $showingExportLimitAlert) {
+            Button("Upgrade to Pro") {
+                paywallSource = "export_frames_limit"
+            }
+            Button("Export First \(AppSettings.defaultMaxExportKeyframes) Frames") {
+                exportFirstKeyframes(limit: AppSettings.defaultMaxExportKeyframes)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Free export is limited to \(AppSettings.defaultMaxExportKeyframes) keyframes (this cartoon has \(scene.frames.count)). Upgrade to Pro for unlimited export length.")
         }
         .alert(leaveAlertTitle, isPresented: $showingLeaveAlert) {
             Button("Save") { saveFromLeave() }
@@ -2149,7 +2166,30 @@ struct SceneEditorScreen: View {
             showToast("Add more frames first")
             return
         }
-        let snapshot = scene
+        if AppSettings.limitExportKeyframes && scene.frames.count > AppSettings.defaultMaxExportKeyframes {
+            Analytics.event("export_limit_hit", [
+                "frames_number": scene.frames.count
+            ])
+            showingExportLimitAlert = true
+            return
+        }
+        launchVideoExport(scene)
+    }
+
+    private func exportFirstKeyframes(limit: Int) {
+        var trimmed = scene
+        if trimmed.frames.count > limit {
+            do {
+                try trimmed.removeFrames(at: Array(limit..<trimmed.frames.count))
+            } catch {
+                showToast("Could not trim frames: \(ItemLoadError.text(error))")
+                return
+            }
+        }
+        launchVideoExport(trimmed)
+    }
+
+    private func launchVideoExport(_ snapshot: StickmanScene) {
         Analytics.event("requested_video", ["frames_number": snapshot.frames.count])
         videoExport.start(scene: snapshot, assets: assets, backgrounds: backgrounds)
     }

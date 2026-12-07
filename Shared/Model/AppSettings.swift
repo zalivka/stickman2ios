@@ -28,6 +28,7 @@ enum AppSettings {
     static let defaultExportOutroSeconds = 3
     static let defaultMaxProjectSlots = 6
     static let defaultMaxCustomItems = 6
+    static let defaultMaxExportKeyframes = 50
     static let defaultSkeletonColorRGB = 0xFF7100
 
     /// Show gray skeleton of the previous frame in the scene editor. Missing key defaults to `true`.
@@ -261,6 +262,11 @@ enum AppSettings {
         #else
         false
         #endif
+    }
+
+    /// Cap exported video length to `defaultMaxExportKeyframes` keyframes when monetization is active and user is not Pro.
+    static var limitExportKeyframes: Bool {
+        monetizationEnabled && !isPro
     }
 
     static func boot() {

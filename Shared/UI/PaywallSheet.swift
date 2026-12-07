@@ -30,7 +30,7 @@ struct PaywallSheet: View {
             icon: "film.stack",
             accent: SkeletonChrome.boneNew,
             title: "Unlimited Export Length",
-            subtitle: "Export movies longer than 50 keyframes"
+            subtitle: "Export movies longer than \(AppSettings.defaultMaxExportKeyframes) keyframes"
         ),
         Perk(
             id: "unlimited_projects",
