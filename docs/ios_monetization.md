@@ -10,8 +10,8 @@ Model: Freemium with a single one-time **Non-Consumable** In-App Purchase (Store
 | Gate | Free Version | Pro (One-Time Unlock) | Hook Location in `at_elements` |
 | :--- | :--- | :--- | :--- |
 | **1. Export End-Logo** | 3s branded slate (180 frames at 60 fps) appended to the end of exported MP4 | Clean video export with no end-slate | `Shared/Loaders/JpegSequenceWriter.swift` (`OutroSlateRenderer.swift`) |
-| **2. Project Slots** | Up to **3 user-saved scenes** (bundled demos `demo_space` and `intro_scene` excluded; overwriting an existing slot is always free) | Unlimited saved projects | `at_elements/Screens/SceneEditorScreen.swift` (`confirmSave`), `Shared/Loaders/IncomingScene.swift`, `at_elements/Screens/SavedScenesScreen.swift` |
-| **3. Created Item Slots** | Up to **3 custom `.ati` items** (overwriting an existing item in `SkeletonSaveScreen` is always free) | Unlimited custom items | `at_elements/Screens/SkeletonSaveScreen.swift` (`applyNew`), `at_elements/Screens/CustomItemsListScreen.swift` (`confirmCopy`), `Shared/Loaders/IncomingItem.swift` |
+| **2. Project Slots** | Up to **6 user-saved scenes** (bundled demos `demo_space` and `intro_scene` excluded; overwriting an existing slot is always free) | Unlimited saved projects | `at_elements/Screens/SceneEditorScreen.swift` (`confirmSave`), `Shared/Loaders/IncomingScene.swift`, `at_elements/Screens/SavedScenesScreen.swift` |
+| **3. Created Item Slots** | Up to **6 custom `.ati` items** (overwriting an existing item in `SkeletonSaveScreen` is always free) | Unlimited custom items | `at_elements/Screens/SkeletonSaveScreen.swift` (`applyNew`), `at_elements/Screens/CustomItemsListScreen.swift` (`confirmCopy`), `Shared/Loaders/IncomingItem.swift` |
 | **4. Export Length Limit** | Export scenes up to **50 keyframes** (`scene.frames.count <= 50`). In-app editing and fullscreen preview length remain **unlimited**. | Export scenes of any length | `at_elements/Screens/SceneEditorScreen.swift` (`startVideoExport`) |
 
 ---
@@ -27,15 +27,15 @@ Model: Freemium with a single one-time **Non-Consumable** In-App Purchase (Store
 
 ### 2.2 Limited Project Slots (Saved Scenes)
 - **Storage:** `.ats` files in `SceneSaver.savedDirectory()`, listed via `SavedScenes.collect()`.
-- **Excluding Seeded Demos:** `DemoSeeder.copyIfNeeded()` seeds `demo_space.ats` and `intro_scene.ats` into `savedDirectory()` on first run. Define `SavedScenes.userItems()` excluding bundled demo names so a fresh install starts at `0 / 3` used slots.
+- **Excluding Seeded Demos:** `DemoSeeder.copyIfNeeded()` seeds `demo_space.ats` and `intro_scene.ats` into `savedDirectory()` on first run. Define `SavedScenes.userItems()` excluding bundled demo names so a fresh install starts at `0 / 6` used slots.
 - **Overwrites Stay Free:**
   - In `SceneEditorScreen.confirmSave()`, compute target URL in `SceneSaver.savedDirectory()`.
   - If `FileManager.default.fileExists(atPath: targetURL.path)` is `true`, allow the save even when at the slot cap (so `saveFromLeave()` or saving progress on an existing project never traps the user).
   - If saving a **new** file and `!Purchases.shared.isPro && SavedScenes.userItems().count >= FreeLimits.maxProjectSlots`, present the Paywall sheet and keep the editor open.
 - **Open-In Import (`IncomingScene.swift`):**
-  - If importing an external `.ats` would create a new file above the slot limit, reject with a toast (`"Free version is limited to 3 saved projects"`) or trigger the paywall.
+  - If importing an external `.ats` would create a new file above the slot limit, reject with a toast (`"Free version is limited to 6 saved projects"`) or trigger the paywall.
 - **UI Counter (`SavedScenesGrid`):**
-  - Display a slot badge (`"X / 3 Free Projects"`) when `!Purchases.shared.isPro`.
+  - Display a slot badge (`"X / 6 Free Projects"`) when `!Purchases.shared.isPro`.
 
 ### 2.3 Limited Created Item Slots (Custom `.ati` Items)
 - **Storage:** `.ati` files in `CustomItems.directory()`, listed via `CustomItems.collect()`. (`CustomsSeeder.removeSeeded()` already strips testdata on boot.)
@@ -61,8 +61,8 @@ Model: Freemium with a single one-time **Non-Consumable** In-App Purchase (Store
 ```swift
 enum FreeLimits {
     static let proProductID = "zalivka.animation.pro"
-    static let maxProjectSlots = 3
-    static let maxCustomItems = 3
+    static let maxProjectSlots = 6
+    static let maxCustomItems = 6
     static let maxExportKeyframes = 50
     static let outroSlateFrames = 180 // 3s @ 60fps
 }
@@ -98,4 +98,4 @@ enum FreeLimits {
    - Add an **"Unlock Pro / Restore Purchases"** row inside `AppSettingsSheet.swift` so users can also upgrade or restore outside of limit prompts.
 5. **Docs & Submission Metadata:**
    - Update `doc/publish/appstore.md` and `doc/submit_todo.md` to reflect the freemium + one-time Pro unlock model.
-   - Include instructions in App Review notes explaining the 50-keyframe export cap, 3-project/3-item slot limits, and how to trigger the paywall.
+   - Include instructions in App Review notes explaining the 50-keyframe export cap, 6-project/6-item slot limits, and how to trigger the paywall.

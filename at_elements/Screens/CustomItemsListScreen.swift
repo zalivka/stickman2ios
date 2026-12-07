@@ -10,12 +10,15 @@ private let templateIconSize: CGFloat = 80
 private let slotsGridTopPad: CGFloat = 52
 
 struct CustomItemsListScreen: View {
+    var lockedSystemNames: Set<String> = []
     @State private var items: [CustomItems.Item] = []
     @State private var templates: [Item] = []
     @State private var copyItem: CustomItems.Item?
     @State private var copyName = ""
     @State private var copyError = ""
     @State private var shareItem: CustomItems.Item?
+    @State private var showingSlotsFullAlert = false
+    @State private var showingPaywall = false
     @State private var newHintToken = 0
     @State private var newHintVisible = false
 
@@ -83,32 +86,62 @@ struct CustomItemsListScreen: View {
         .sheet(item: $shareItem) { item in
             ActivityShareSheet(url: item.url)
         }
+        .alert("Need More Space?", isPresented: $showingSlotsFullAlert) {
+            Button("Upgrade to Pro") {
+                showingPaywall = true
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You've reached the limit of \(AppSettings.defaultMaxCustomItems) custom items. Delete an item to make room, or upgrade to Pro to save unlimited custom items.")
+        }
+        .sheet(isPresented: $showingPaywall) {
+            PaywallSheet(source: "item_slots_limit_copy")
+        }
     }
 
     private var slotsGrid: some View {
         ScrollView {
-            LazyVGrid(
-                columns: [
-                    GridItem(.flexible(), spacing: 2),
-                    GridItem(.flexible(), spacing: 2),
-                ],
-                spacing: 2
-            ) {
-                ForEach(items) { item in
-                    CustomItemCell(item: item) {
-                        CustomItems.delete(item)
-                        items = CustomItems.collect()
-                    } onCopy: {
-                        copyError = ""
-                        copyName = "\(item.name)_copy"
-                        copyItem = item
-                    } onShare: {
-                        Analytics.event("item_shared")
-                        shareItem = item
+            VStack(alignment: .leading, spacing: 0) {
+                if AppSettings.limitProjectSlots && !items.isEmpty {
+                    let maxSlots = AppSettings.defaultMaxCustomItems
+                    let isFull = items.count >= maxSlots
+                    HStack(spacing: 8) {
+                        Text("CUSTOM ITEMS")
+                            .font(.system(size: 11, weight: .bold))
+                            .tracking(0.66)
+                            .foregroundStyle(.white.opacity(0.58))
+                        Spacer(minLength: 0)
+                        Text("\(items.count) / \(maxSlots) FREE")
+                            .font(.system(size: 11, weight: .bold))
+                            .tracking(0.66)
+                            .foregroundStyle(isFull ? Color(red: 0xD9 / 255, green: 0x38 / 255, blue: 0x3A / 255) : .white.opacity(0.58))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
+                }
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 2),
+                        GridItem(.flexible(), spacing: 2),
+                    ],
+                    spacing: 2
+                ) {
+                    ForEach(items) { item in
+                        CustomItemCell(item: item, lockedSystemNames: lockedSystemNames) {
+                            CustomItems.delete(item)
+                            items = CustomItems.collect()
+                        } onCopy: {
+                            copyError = ""
+                            copyName = "\(item.name)_copy"
+                            copyItem = item
+                        } onShare: {
+                            Analytics.event("item_shared")
+                            shareItem = item
+                        }
                     }
                 }
+                .padding(2)
             }
-            .padding(2)
         }
         .padding(.top, slotsGridTopPad)
         .frame(maxWidth: .infinity)
@@ -117,7 +150,7 @@ struct CustomItemsListScreen: View {
     private var templatesRail: some View {
         VStack(spacing: 8) {
             NavigationLink {
-                SkeletonScreen(title: "New item", unit: ItemConstructor.blank())
+                SkeletonScreen(title: "New item", unit: ItemConstructor.blank(), lockedSystemNames: lockedSystemNames)
             } label: {
                 VStack(spacing: 8) {
                     Image(systemName: "plus")
@@ -151,7 +184,7 @@ struct CustomItemsListScreen: View {
                 VStack(spacing: 2) {
                     ForEach(templates, id: \.systemName) { item in
                         NavigationLink {
-                            SkeletonScreen(template: item)
+                            SkeletonScreen(template: item, lockedSystemNames: lockedSystemNames)
                         } label: {
                             KFImage.dataProvider(TemplatePosterProvider(item: item))
                                 .fade(duration: 0.2)
@@ -182,6 +215,15 @@ struct CustomItemsListScreen: View {
     }
 
     private func confirmCopy(_ item: CustomItems.Item) {
+        if AppSettings.limitProjectSlots && !CustomItems.canSave(name: copyName) {
+            Analytics.event("item_slots_limit_hit", [
+                "location": "copy_sheet",
+                "items_count": items.count
+            ])
+            copyItem = nil
+            showingSlotsFullAlert = true
+            return
+        }
         do {
             try CustomItems.copy(item, as: copyName)
             copyItem = nil
@@ -237,6 +279,7 @@ private struct NewItemHintLine: View {
 
 private struct CustomItemCell: View {
     let item: CustomItems.Item
+    let lockedSystemNames: Set<String>
     var onDelete: () -> Void
     var onCopy: () -> Void
     var onShare: () -> Void
@@ -244,7 +287,7 @@ private struct CustomItemCell: View {
     var body: some View {
         HStack(spacing: 0) {
             NavigationLink {
-                SkeletonScreen(item: item)
+                SkeletonScreen(item: item, lockedSystemNames: lockedSystemNames)
             } label: {
                 HStack(spacing: 0) {
                     KFImage.dataProvider(CustomItemThumbProvider(item: item))

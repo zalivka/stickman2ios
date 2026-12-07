@@ -17,6 +17,7 @@ struct SkeletonScreen: View {
     let source: Source
     let saveMode: SaveMode
     let structureLocked: Bool
+    let lockedSystemNames: Set<String>
     var onSaved: ((String) -> Void)?
     @State private var scene: StickmanScene?
     @State private var assets: UnitAssets?
@@ -41,27 +42,30 @@ struct SkeletonScreen: View {
     @State private var boneSplit: BoneSplitDraft?
     @Environment(\.dismiss) private var dismiss
 
-    init(item: CustomItems.Item) {
+    init(item: CustomItems.Item, lockedSystemNames: Set<String> = []) {
         title = item.name
         source = .custom(item)
         saveMode = .saveAs(prefill: nil)
         structureLocked = false
+        self.lockedSystemNames = lockedSystemNames
         onSaved = nil
     }
 
-    init(template: Item) {
+    init(template: Item, lockedSystemNames: Set<String> = []) {
         title = template.humanName
         source = .template(template)
         saveMode = .saveAs(prefill: nil)
         structureLocked = false
+        self.lockedSystemNames = lockedSystemNames
         onSaved = nil
     }
 
-    init(title: String, unit: StickmanUnit) {
+    init(title: String, unit: StickmanUnit, lockedSystemNames: Set<String> = []) {
         self.title = title
         source = .unit(unit)
         saveMode = .saveAs(prefill: nil)
         structureLocked = false
+        self.lockedSystemNames = lockedSystemNames
         onSaved = nil
     }
 
@@ -70,14 +74,16 @@ struct SkeletonScreen: View {
         source = .custom(item)
         saveMode = .inPlace(systemName: item.systemName, displayName: item.name)
         structureLocked = true
+        lockedSystemNames = []
         self.onSaved = onSaved
     }
 
-    init(editPackItem item: Item, onSaved: ((String) -> Void)? = nil) {
+    init(editPackItem item: Item, lockedSystemNames: Set<String> = [], onSaved: ((String) -> Void)? = nil) {
         title = item.humanName
         source = .template(item)
         saveMode = .saveAs(prefill: item.systemName + "_copy")
         structureLocked = false
+        self.lockedSystemNames = lockedSystemNames
         self.onSaved = onSaved
     }
 
@@ -254,6 +260,7 @@ struct SkeletonScreen: View {
         .sheet(isPresented: $showingSave) {
             SkeletonSaveScreen(
                 prefill: saveSheetPrefill,
+                lockedSystemNames: lockedSystemNames,
                 onClose: { showingSave = false },
                 onSaveNew: { name in
                     saveItem(name: name) { savedName in

@@ -44,7 +44,7 @@ struct PaywallSheet: View {
             icon: "figure.walk.motion",
             accent: SkeletonChrome.bonesAccent,
             title: "Unlimited Custom Items",
-            subtitle: "Create and save more than 3 custom items"
+            subtitle: "Create and save more than \(AppSettings.defaultMaxCustomItems) custom items"
         )
     ]
 
@@ -182,6 +182,7 @@ struct PaywallSheet: View {
                     AppSettings.limitProjectSlots = true
                     Analytics.refreshSuperProperties()
                     NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
+                    NotificationCenter.default.post(name: .customItemsDidChange, object: nil)
                     dismiss()
                     ToastCenter.show("Dummy: Purchase removed")
                 } label: {
@@ -206,6 +207,7 @@ struct PaywallSheet: View {
                     AppSettings.limitProjectSlots = false
                     Analytics.refreshSuperProperties()
                     NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
+                    NotificationCenter.default.post(name: .customItemsDidChange, object: nil)
                     Analytics.event("purchase_restored", ["found": true])
                     #else
                     Analytics.event("purchase_restored", ["found": false])
@@ -237,6 +239,7 @@ struct PaywallSheet: View {
                     AppSettings.limitProjectSlots = false
                     Analytics.refreshSuperProperties()
                     NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
+                    NotificationCenter.default.post(name: .customItemsDidChange, object: nil)
                     Analytics.event("purchased", [
                         "product_id": Self.proProductId,
                         "source": source

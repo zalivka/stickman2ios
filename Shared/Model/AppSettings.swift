@@ -24,9 +24,10 @@ enum AppSettings {
     #endif
 
     /// Master switch: set to `false` to turn off all payment UI, paywalls, and free-tier restrictions.
-    static let defaultMonetizationEnabled = false
+    static let defaultMonetizationEnabled = true
     static let defaultExportOutroSeconds = 3
     static let defaultMaxProjectSlots = 6
+    static let defaultMaxCustomItems = 6
     static let defaultSkeletonColorRGB = 0xFF7100
 
     /// Show gray skeleton of the previous frame in the scene editor. Missing key defaults to `true`.
@@ -234,16 +235,22 @@ enum AppSettings {
         set { UserDefaults.standard.set(newValue, forKey: exportOutroLogoKey) }
     }
 
-    /// DEBUG: cap user-saved projects at `defaultMaxProjectSlots` (demos excluded). Missing key stays off.
+    /// Cap user-saved projects (`defaultMaxProjectSlots`, demos excluded) and custom items (`defaultMaxCustomItems`). Defaults to `true` when monetization is enabled.
     static var limitProjectSlots: Bool {
-        get { monetizationEnabled && UserDefaults.standard.bool(forKey: limitProjectSlotsKey) }
+        get {
+            guard monetizationEnabled else { return false }
+            guard UserDefaults.standard.object(forKey: limitProjectSlotsKey) != nil else {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: limitProjectSlotsKey)
+        }
         set { UserDefaults.standard.set(newValue, forKey: limitProjectSlotsKey) }
     }
     #else
     static let ignoreBmSample = false
     static let monetizationEnabled = defaultMonetizationEnabled
     static let exportOutroLogo = true
-    static let limitProjectSlots = false
+    static let limitProjectSlots = defaultMonetizationEnabled
     #endif
 
     /// Whether the user has an active Pro entitlement. Currently reflects the DEBUG paywall toggle;

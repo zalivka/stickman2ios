@@ -28,7 +28,7 @@ struct AppSettingsSheet: View {
         _ignoreBmSample = State(initialValue: AppSettings.ignoreBmSample)
         _monetizationEnabled = State(initialValue: AppSettings.monetizationEnabled)
         _exportOutroLogo = State(initialValue: AppSettings.exportOutroLogo)
-        _limitProjectSlots = State(initialValue: UserDefaults.standard.bool(forKey: AppSettings.limitProjectSlotsKey))
+        _limitProjectSlots = State(initialValue: AppSettings.limitProjectSlots)
         #endif
         self.onTutorial = onTutorial
     }
@@ -121,6 +121,7 @@ struct AppSettingsSheet: View {
             AppSettings.limitProjectSlots = limitProjectSlots
             Analytics.refreshSuperProperties()
             NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
+            NotificationCenter.default.post(name: .customItemsDidChange, object: nil)
             #endif
             dismiss()
         } label: {
@@ -475,10 +476,10 @@ struct AppSettingsSheet: View {
                     .fill(Color.orange)
                     .frame(width: 18, height: 18)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Limit project slots")
+                    Text("Limit slots")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text("Cap saved scenes at \(AppSettings.defaultMaxProjectSlots) (demos excluded)")
+                    Text("Cap saved scenes (\(AppSettings.defaultMaxProjectSlots)) and custom items (\(AppSettings.defaultMaxCustomItems))")
                         .font(.system(size: 13))
                         .foregroundStyle(Color.white.opacity(0.55))
                 }
@@ -545,6 +546,7 @@ struct AppSettingsSheet: View {
             AppSettings.limitProjectSlots = limitProjectSlots
             Analytics.refreshSuperProperties()
             NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
+            NotificationCenter.default.post(name: .customItemsDidChange, object: nil)
             onTutorial?()
             dismiss()
         } label: {

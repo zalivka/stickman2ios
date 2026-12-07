@@ -542,7 +542,7 @@ struct SceneEditorScreen: View {
             SpeedEffectsScreen(scene: $scene, assets: assets, backgrounds: backgrounds)
         }
         .navigationDestination(isPresented: $showingCreateItems) {
-            CustomItemsListScreen()
+            CustomItemsListScreen(lockedSystemNames: usedCustomSystemNames)
         }
         .fullScreenCover(item: $itemEditor) { ticket in
             switch ticket {
@@ -551,7 +551,7 @@ struct SceneEditorScreen: View {
                     reloadEditedUnitAssets(unitName: unitName)
                 }
             case .packItem(_, let item):
-                SkeletonScreen(editPackItem: item) { _ in
+                SkeletonScreen(editPackItem: item, lockedSystemNames: usedCustomSystemNames) { _ in
                     assetsEpoch += 1
                 }
             }
@@ -1053,6 +1053,20 @@ struct SceneEditorScreen: View {
     private var selectedUnit: StickmanUnit? {
         guard let selectedUnitName else { return nil }
         return scene.currentFrameOrNil?.units.first { $0.name == selectedUnitName }
+    }
+
+    private var usedCustomSystemNames: Set<String> {
+        let prefix = "\(Pack.customName):"
+        var names = Set<String>()
+        for frame in scene.frames {
+            for unit in frame.units {
+                let pure = UnitAssets.removeNumber(unit.name)
+                if pure.hasPrefix(prefix) {
+                    names.insert(String(pure.dropFirst(prefix.count)))
+                }
+            }
+        }
+        return names
     }
 
     /// Android `ItemInformation.isEditableAsCustom(fullname)`: `@` custom pack or a pack with `editable_items="true"`.

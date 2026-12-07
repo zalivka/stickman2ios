@@ -5,6 +5,7 @@ enum IncomingItem {
         case notAnItem
         case foreignPack
         case illegalName
+        case slotLimitReached(Int)
         case readFailed(Error)
         case writeFailed(Error)
 
@@ -13,6 +14,8 @@ enum IncomingItem {
             case .notAnItem: return "Not an item"
             case .foreignPack: return "Item pack is not custom"
             case .illegalName: return "Illegal item name"
+            case .slotLimitReached(let maxSlots):
+                return "Free version is limited to \(maxSlots) custom items. Delete an item or upgrade to Pro."
             case .readFailed(let error): return "Could not read item: \(error)"
             case .writeFailed(let error): return "Could not save item: \(error)"
             }
@@ -41,6 +44,9 @@ enum IncomingItem {
         let name = try incomingName(from: zip, fileURL: url)
         if !SceneSaver.isGoodFileName(name) {
             throw Failure.illegalName
+        }
+        if AppSettings.limitProjectSlots && !CustomItems.canSave(name: name) {
+            throw Failure.slotLimitReached(AppSettings.defaultMaxCustomItems)
         }
         let dir = CustomItems.directory()
         let fm = FileManager.default

@@ -54,7 +54,20 @@ struct LandingProjectsGrid: View {
                         .padding(.bottom, 10)
                     }
                     if !savedItems.isEmpty {
-                        LandingSectionHeader("SAVED")
+                        HStack(spacing: 8) {
+                            LandingSectionHeader("SAVED")
+                            Spacer(minLength: 0)
+                            if AppSettings.limitProjectSlots {
+                                let maxSlots = AppSettings.defaultMaxProjectSlots
+                                let isFull = savedItems.count >= maxSlots
+                                Text("\(savedItems.count) / \(maxSlots) FREE")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .tracking(0.66)
+                                    .foregroundStyle(isFull ? Color(red: 0xD9 / 255, green: 0x38 / 255, blue: 0x3A / 255) : .white.opacity(0.58))
+                                    .padding(.top, 12)
+                                    .padding(.bottom, 6)
+                            }
+                        }
                         LazyVGrid(columns: columns, spacing: 0) {
                             ForEach(savedItems) { item in
                                 sceneButton(item)

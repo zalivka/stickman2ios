@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct SkeletonSaveScreen: View {
+    let lockedSystemNames: Set<String>
     var onClose: () -> Void
     var onSaveNew: (String) -> Void
     var onOverwrite: (CustomItems.Item) -> Void
@@ -11,13 +12,17 @@ struct SkeletonSaveScreen: View {
     @State private var items: [CustomItems.Item] = []
     @State private var pending: CustomItems.Item?
     @State private var saving = false
+    @State private var showingSlotsFullAlert = false
+    @State private var showingPaywall = false
 
     init(
         prefill: String? = nil,
+        lockedSystemNames: Set<String> = [],
         onClose: @escaping () -> Void,
         onSaveNew: @escaping (String) -> Void,
         onOverwrite: @escaping (CustomItems.Item) -> Void
     ) {
+        self.lockedSystemNames = lockedSystemNames
         self.onClose = onClose
         self.onSaveNew = onSaveNew
         self.onOverwrite = onOverwrite
@@ -96,6 +101,17 @@ struct SkeletonSaveScreen: View {
                 pending = nil
             }
         }
+        .alert("Need More Space?", isPresented: $showingSlotsFullAlert) {
+            Button("Upgrade to Pro") {
+                showingPaywall = true
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You've reached the limit of \(AppSettings.defaultMaxCustomItems) custom items. Upgrade to Pro to save more items, or tap an existing item below to override it.")
+        }
+        .sheet(isPresented: $showingPaywall) {
+            PaywallSheet(source: "item_slots_limit_save")
+        }
     }
 
     private var topBar: some View {
@@ -131,8 +147,9 @@ struct SkeletonSaveScreen: View {
     }
 
     private func itemCell(_ item: CustomItems.Item) -> some View {
-        Button {
-            if saving {
+        let isLocked = lockedSystemNames.contains(item.systemName)
+        return Button {
+            if saving || isLocked {
                 return
             }
             pending = item
@@ -144,13 +161,20 @@ struct SkeletonSaveScreen: View {
                     .background(Color(red: 0xee / 255, green: 0xee / 255, blue: 0xee / 255))
                     .padding(5)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(item.name)
-                        .font(.system(size: 20))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text("Created \(createdDate(item))")
+                    HStack(spacing: 5) {
+                        Text(item.name)
+                            .font(.system(size: 20))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        if isLocked {
+                            Image(systemName: "lock.fill")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.75))
+                        }
+                    }
+                    Text(isLocked ? "Used in current scene" : "Created \(createdDate(item))")
                         .font(.system(size: 12))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(isLocked ? Color.orange : .white)
                         .lineLimit(1)
                 }
                 .padding(.leading, 10)
@@ -160,9 +184,9 @@ struct SkeletonSaveScreen: View {
             .padding(2)
         }
         .buttonStyle(.plain)
-        .disabled(saving)
-        .opacity(saving ? 0.4 : 1)
-        .accessibilityLabel(item.name)
+        .disabled(saving || isLocked)
+        .opacity(saving || isLocked ? 0.45 : 1)
+        .accessibilityLabel(isLocked ? "\(item.name), used in current scene" : item.name)
     }
 
     private func createdDate(_ item: CustomItems.Item) -> String {
@@ -235,6 +259,14 @@ struct SkeletonSaveScreen: View {
 
     private func applyNew() {
         if !canApply {
+            return
+        }
+        if AppSettings.limitProjectSlots && !CustomItems.canSave(name: name) {
+            Analytics.event("item_slots_limit_hit", [
+                "location": "save_sheet",
+                "items_count": items.count
+            ])
+            showingSlotsFullAlert = true
             return
         }
         saving = true
