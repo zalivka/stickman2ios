@@ -94,6 +94,7 @@ private struct ManifestBootView: View {
         }
         .task {
             BootLog.say("ManifestBootView.task start")
+            Self.prepareUserDirectories()
             AssetTemplates.prepare()
             DemoSeeder.removeSeeded()
             CustomsSeeder.removeSeeded()
@@ -122,6 +123,27 @@ private struct ManifestBootView: View {
                     .padding(.bottom, 48)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private static func prepareUserDirectories() {
+        // Pre-create writable user directories as the app user (uid 501) on boot.
+        // Without this, `xcrun devicectl device copy to` into a non-existent folder
+        // creates the directory owned by root (uid 0, mode 0755), locking the app out.
+        let fm = FileManager.default
+        let dirs = [
+            SceneSaver.savedDirectory(),
+            SceneAutosaver.directory(),
+            CustomItems.directory(),
+            BackgroundStore.userDirectory(),
+            InstalledPacks.directory(),
+        ]
+        for dir in dirs {
+            do {
+                try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            } catch {
+                print("App boot could not create \(dir.path): \(error)")
             }
         }
     }

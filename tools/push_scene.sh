@@ -89,6 +89,34 @@ if [[ "$MODE" == "sim" ]]; then
   mkdir -p "$DEST"
   cp -v "${FILES[@]}" "$DEST/"
 else
+  # Verify `saved/` already exists and is owned by mobile (uid 501): devicectl
+  # creates missing parent folders as root (uid 0, 0755), locking the app out.
+  TMP_JSON="$(mktemp -t push_scene_files.XXXXXX.json)"
+  trap 'rm -f "$TMP_JSON"' EXIT
+  xcrun devicectl device info files \
+    --device "$DEVICE" \
+    --domain-type appDataContainer \
+    --domain-identifier "$BUNDLE_ID" \
+    --subdirectory "Library/Application Support/at_elements" \
+    --json-output "$TMP_JSON" >/dev/null
+  python3 - "$TMP_JSON" <<'PY'
+import json, sys
+entries = json.load(open(sys.argv[1]))["result"]["files"]
+match = next((e for e in entries if e.get("relativePath") == "saved"), None)
+if match is None:
+    sys.exit(
+        "Error: Library/Application Support/at_elements/saved does not exist on device.\n"
+        "Launch the app once so it creates the folder as uid 501 (copying via devicectl "
+        "into a missing folder creates it owned by root and breaks in-app saving)."
+    )
+uid = match.get("metadata", {}).get("ownerUid")
+if uid is not None and uid != 501:
+    sys.exit(
+        f"Error: Library/Application Support/at_elements/saved is owned by uid {uid} (expected 501).\n"
+        "Reinstall the app or remove the root-owned folder and relaunch."
+    )
+PY
+
   # devicectl copies each source TO the destination path, not INTO the destination
   # directory: --destination "$SAVED_SUBDIR" writes a file called "saved" that
   # SavedScenes never looks at. Pass the full path per file.

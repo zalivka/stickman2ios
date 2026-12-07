@@ -350,8 +350,44 @@ def item_source(spec):
 
 # --- device -------------------------------------------------------------------
 
+def _ensure_remote_dir_owned_by_app(device, subdir):
+    """Fail loudly if `APP_DIR/<subdir>` does not exist or is owned by root.
+
+    `devicectl device copy to` creates missing parent directories as uid 0 (root)
+    with mode 0755, permanently blocking the app (uid 501) from writing there.
+    """
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=".json") as tmp:
+        res = subprocess.run([
+            "xcrun", "devicectl", "device", "info", "files", "--device", device,
+            "--domain-type", "appDataContainer", "--domain-identifier", BUNDLE,
+            "--subdirectory", APP_DIR, "--json-output", tmp.name,
+        ], capture_output=True, text=True)
+        if res.returncode != 0:
+            raise SystemExit(
+                f"deploy aborted: could not inspect {APP_DIR!r} on {device}: {res.stderr.strip()}"
+            )
+        entries = json.loads(Path(tmp.name).read_text())["result"]["files"]
+    match = next((e for e in entries if e.get("relativePath") == subdir), None)
+    if match is None:
+        raise SystemExit(
+            f"deploy aborted: '{APP_DIR}/{subdir}' does not exist on {device}. "
+            "Launch the app once so it creates the folder as uid 501; copying via devicectl "
+            "into a missing folder creates it owned by root (uid 0) and breaks in-app saving."
+        )
+    uid = match.get("metadata", {}).get("ownerUid")
+    if uid is not None and uid != 501:
+        raise SystemExit(
+            f"deploy aborted: '{APP_DIR}/{subdir}' on {device} is owned by uid {uid} (expected 501). "
+            "Reinstall the app or delete the root-owned folder and relaunch."
+        )
+
+
 def deploy(device, source, dest):
     """devicectl needs to run outside the agent sandbox. One file per call, no --remove-existing-content."""
+    parent = str(Path(dest).parent)
+    if parent not in ("", "."):
+        _ensure_remote_dir_owned_by_app(device, parent)
     subprocess.run([
         "xcrun", "devicectl", "device", "copy", "to", "--device", device,
         "--domain-type", "appDataContainer", "--domain-identifier", BUNDLE,
