@@ -131,25 +131,27 @@ struct CustomItemsListScreen: View {
     }
 
     private var slotsGrid: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if limitProjectSlots && !items.isEmpty {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text("CUSTOM ITEMS")
+                    .font(.system(size: 11, weight: .bold))
+                    .tracking(0.66)
+                    .foregroundStyle(.white.opacity(0.58))
+                Spacer(minLength: 0)
+                if limitProjectSlots {
                     let maxSlots = AppSettings.defaultMaxCustomItems
                     let isFull = items.count >= maxSlots
-                    HStack(spacing: 8) {
-                        Text("CUSTOM ITEMS")
-                            .font(.system(size: 11, weight: .bold))
-                            .tracking(0.66)
-                            .foregroundStyle(.white.opacity(0.58))
-                        Spacer(minLength: 0)
-                        Text("\(items.count) / \(maxSlots) FREE")
-                            .font(.system(size: 11, weight: .bold))
-                            .tracking(0.66)
-                            .foregroundStyle(isFull ? Color(red: 0xD9 / 255, green: 0x38 / 255, blue: 0x3A / 255) : .white.opacity(0.58))
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 6)
+                    Text("\(items.count) / \(maxSlots) FREE")
+                        .font(.system(size: 11, weight: .bold))
+                        .tracking(0.66)
+                        .foregroundStyle(isFull ? Color(red: 0xD9 / 255, green: 0x38 / 255, blue: 0x3A / 255) : .white.opacity(0.58))
                 }
+            }
+            .padding(.leading, 64)
+            .padding(.trailing, 10)
+            .frame(height: slotsGridTopPad)
+
+            ScrollView {
                 LazyVGrid(
                     columns: [
                         GridItem(.flexible(), spacing: 2),
@@ -173,8 +175,8 @@ struct CustomItemsListScreen: View {
                 }
                 .padding(2)
             }
+            .frame(maxWidth: .infinity)
         }
-        .padding(.top, slotsGridTopPad)
         .frame(maxWidth: .infinity)
     }
 

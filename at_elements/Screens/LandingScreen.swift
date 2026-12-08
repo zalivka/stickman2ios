@@ -37,7 +37,9 @@ struct LandingScreen: View {
                     heroColumn
                         .frame(width: Self.heroWidth)
                         .frame(maxHeight: .infinity)
-                    Color.white.opacity(0.10).frame(width: 1)
+                    Color.white.opacity(0.10)
+                        .frame(width: 1)
+                        .ignoresSafeArea(edges: .bottom)
                     LandingProjectsGrid(onOpen: openScene)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -157,52 +159,54 @@ struct LandingScreen: View {
     }
 
     private var heroColumn: some View {
-        LinearGradient(colors: [Self.heroTop, Self.heroBottom], startPoint: .top, endPoint: .bottom)
-            .overlay {
-                Image(decorative: Self.background, scale: 1)
-                    .resizable()
-                    .scaledToFill()
-                    .opacity(0.32)
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            heroButton(
+                title: "New Cartoon",
+                idle: Self.cartoonIdle,
+                pressed: Self.cartoonPressed,
+                imageSize: 116,
+                color: Self.newCartoonLabel,
+                fontSize: 14.5,
+                identifier: "landing_new_cartoon"
+            ) {
+                guard opener.loadingName == nil else { return }
+                Analytics.event("scene_opened", ["source": "new", "frames_number": 1])
+                openCartoon = true
             }
-            .clipped()
-            .overlay {
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    heroButton(
-                        title: "New Cartoon",
-                        idle: Self.cartoonIdle,
-                        pressed: Self.cartoonPressed,
-                        imageSize: 116,
-                        color: Self.newCartoonLabel,
-                        fontSize: 14.5,
-                        identifier: "landing_new_cartoon"
-                    ) {
-                        guard opener.loadingName == nil else { return }
-                        Analytics.event("scene_opened", ["source": "new", "frames_number": 1])
-                        openCartoon = true
-                    }
-                    .padding(.bottom, 14)
-                    Color.white.opacity(0.14)
-                        .frame(width: 116, height: 1)
-                    heroButton(
-                        title: "Items constructor",
-                        idle: Self.itemsIdle,
-                        pressed: Self.itemsPressed,
-                        imageSize: 74,
-                        color: Self.itemsLabel,
-                        fontSize: 12,
-                        identifier: "landing_items_constructor"
-                    ) {
-                        Analytics.event("item_constructor_opened", ["source": "landing"])
-                        openItems = true
-                    }
-                    .padding(.top, 14)
-                    Spacer(minLength: 0)
+            .padding(.bottom, 14)
+            Color.white.opacity(0.14)
+                .frame(width: 116, height: 1)
+            heroButton(
+                title: "Items constructor",
+                idle: Self.itemsIdle,
+                pressed: Self.itemsPressed,
+                imageSize: 74,
+                color: Self.itemsLabel,
+                fontSize: 12,
+                identifier: "landing_items_constructor"
+            ) {
+                Analytics.event("item_constructor_opened", ["source": "landing"])
+                openItems = true
+            }
+            .padding(.top, 14)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            LinearGradient(colors: [Self.heroTop, Self.heroBottom], startPoint: .top, endPoint: .bottom)
+                .overlay {
+                    Image(decorative: Self.background, scale: 1)
+                        .resizable()
+                        .scaledToFill()
+                        .opacity(0.32)
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 14)
-                .padding(.bottom, 12)
-            }
+                .clipped()
+                .ignoresSafeArea(edges: .bottom)
+        }
     }
 
     private func heroButton(
