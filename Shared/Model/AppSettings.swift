@@ -30,6 +30,7 @@ enum AppSettings {
     static let defaultMaxCustomItems = 6
     static let defaultMaxExportKeyframes = 50
     static let defaultSkeletonColorRGB = 0xFF7100
+    static let privacyPolicyURL = URL(string: "https://dc2.app/privacy.html")!
 
     /// Show gray skeleton of the previous frame in the scene editor. Missing key defaults to `true`.
     static var showOnionSkeleton: Bool {
@@ -225,9 +226,10 @@ enum AppSettings {
         }
     }
 
-    /// Append the 3-second outro logo slate to exported videos. Defaults to `true` (on for all non-paying users).
+    /// Append the 3-second outro logo slate to exported videos. Defaults to `true` when monetization is enabled.
     static var exportOutroLogo: Bool {
         get {
+            guard monetizationEnabled else { return false }
             guard UserDefaults.standard.object(forKey: exportOutroLogoKey) != nil else {
                 return true
             }
@@ -250,17 +252,22 @@ enum AppSettings {
     #else
     static let ignoreBmSample = false
     static let monetizationEnabled = defaultMonetizationEnabled
-    static let exportOutroLogo = true
-    static let limitProjectSlots = defaultMonetizationEnabled
+    static var exportOutroLogo: Bool {
+        monetizationEnabled && !isPro
+    }
+    static var limitProjectSlots: Bool {
+        monetizationEnabled && !isPro
+    }
     #endif
 
-    /// Whether the user has an active Pro entitlement. Currently reflects the DEBUG paywall toggle;
-    /// will be backed by StoreKit 2 entitlement verification once IAP ships.
+    /// Whether the user has an active Pro entitlement. Backed by StoreKit 2 entitlement
+    /// verification (`Purchases.shared.isPro`), with DEBUG toggle support.
     static var isPro: Bool {
+        let storeKitEntitled = Purchases.shared.isPro
         #if DEBUG
-        monetizationEnabled && !exportOutroLogo && !limitProjectSlots
+        return storeKitEntitled || (monetizationEnabled && !exportOutroLogo && !limitProjectSlots)
         #else
-        false
+        return storeKitEntitled
         #endif
     }
 

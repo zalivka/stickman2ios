@@ -72,6 +72,7 @@ struct SceneEditorScreen: View {
     @State private var stretchHold = false
     @State private var showingSave = false
     @State private var showingSlotsFullAlert = false
+    @State private var showingLastSlotAlert = false
     @State private var showingExportLimitAlert = false
     @State private var paywallSource: String? = nil
     @State private var saveName = ""
@@ -604,6 +605,17 @@ struct SceneEditorScreen: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("You've reached the limit of \(AppSettings.defaultMaxProjectSlots) saved cartoons. Upgrade to Pro to save more cartoons, or override one of your recent cartoons.")
+        }
+        .alert("Last Free Slot", isPresented: $showingLastSlotAlert) {
+            Button("Save Anyway") {
+                saveProject()
+            }
+            Button("Upgrade to Pro") {
+                paywallSource = "last_project_slot"
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will use your last free project slot. After saving, you must delete a project or upgrade to Pro to save a new one.")
         }
         .alert("Export Limit Reached", isPresented: $showingExportLimitAlert) {
             Button("Upgrade to Pro") {
@@ -2110,6 +2122,15 @@ struct SceneEditorScreen: View {
             showingSlotsFullAlert = true
             return
         }
+        if replaced == nil, AppSettings.limitProjectSlots, SavedScenes.usesLastFreeSlot(name: saveName) {
+            showingSave = false
+            showingLastSlotAlert = true
+            return
+        }
+        saveProject(replacing: replaced)
+    }
+
+    private func saveProject(replacing replaced: SavedScenes.Item? = nil) {
         do {
             let saved = try SceneSaver.save(
                 scene: scene,

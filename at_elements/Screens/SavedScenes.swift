@@ -78,6 +78,14 @@ enum SavedScenes {
         return collectSaved().count < maxSlots
     }
 
+    /// True only when a new scene consumes the last free slot. Overwrites never consume a slot.
+    static func usesLastFreeSlot(name rawName: String, maxSlots: Int = AppSettings.defaultMaxProjectSlots) -> Bool {
+        let normalized = rawName.replacingOccurrences(of: " ", with: "_")
+        let dest = SceneSaver.savedDirectory().appendingPathComponent("\(normalized).\(SceneSaver.ext)")
+        return !FileManager.default.fileExists(atPath: dest.path)
+            && collectSaved().count == maxSlots - 1
+    }
+
     /// A scene stays in the grid only when its archive has model.xml and a readable thumbnail.
     private static func isListable(_ url: URL) -> Bool {
         guard let zip = try? Data(contentsOf: url),

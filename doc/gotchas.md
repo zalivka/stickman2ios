@@ -81,6 +81,33 @@ If Xcode spends several seconds on **Waiting to attach**, followed by another de
 
 For fast UI iteration, open **Product → Scheme → Edit Scheme → Run → Info** and uncheck **Debug executable**. The app then launches without LLDB; `print` / unified logging still works, but breakpoints, variable inspection, debugger commands, memory graph and view hierarchy debugging do not. Re-enable it when interactive debugging is needed.
 
+## Local StoreKit Testing returns zero products
+
+Symptom: `Product.products(for: ["zalivka.animation.pro"])` returns an empty array and logs `[Purchases] loadProduct fetched 0 products: []` on iOS 26 simulators and devices. The same project can work on another OS version. This is not necessarily a product-ID mismatch, an App Store Connect problem, or a failure in `Purchases.swift`.
+
+The working local configuration is [StoreKitConfig.storekit](../StoreKitConfig.storekit). Its product is a `NonConsumable` with product ID `zalivka.animation.pro`. Keep the settings minimal:
+
+```json
+"settings": {
+  "_applicationInternalID": "0",
+  "_developerTeamID": "",
+  "_failTransactionsEnabled": false,
+  "_locale": "en_US",
+  "_storefront": "USA",
+  "_storeKitErrors": []
+}
+```
+
+The file also has a local `identifier`, empty `nonRenewingSubscriptions` and `subscriptionGroups`, and version `4.0`. It omits `appName` and `appPolicies`. The product retains its display price, localization, reference name, family-sharing flag, and product `internalID`.
+
+The failing variant contained the populated `_storeKitErrors` array (Load Products, Purchase, Verification, and the other disabled error entries), `appPolicies`, real-looking application/team identifiers, and App Store metadata. Changing only `_applicationInternalID` to `"0"` and `_developerTeamID` to `""` did **not** fix it. The exact individual incompatible field was not isolated; do not claim that the identifiers alone are the fix.
+
+Verified experiment on the same iOS 26 simulator: deploying the full variant produced zero products, while deploying the minimal variant without changing `Purchases.swift`, the bundle ID, or the product ID produced `[Purchases] loadProduct fetched 1 products: ["zalivka.animation.pro ($9.98)"]`.
+
+Xcode may deploy the configuration as a **directory** at `.../Documents/Persistence/Octane/zalivka.animation/Configuration.storekit`, with the JSON at `Configuration.storekit/Configuration.storekit`. Do not flatten that directory merely because `ASOctaneSupportXPCService` reports an error decoding the outer path: the minimal JSON also worked in this nested layout. The configuration contents were the deciding difference in this failure.
+
+The local scheme selects the file through `StoreKitConfigurationFileReference` in `at_elements.xcodeproj/xcshareddata/xcschemes/at_elements.xcscheme`. After editing the JSON, run through that scheme so Xcode redeploys it; restarting only the app does not replace an already deployed bad configuration. `"0"` and `""` are local-testing placeholders only. They do not change the App Store Connect product or production StoreKit behavior.
+
 ## Two-finger gestures across separate `UIViewRepresentable`s
 
 The skeleton editor needs one finger holding **New** (`HoldTouchPad` in `Shared/UI/SkeletonToolsPanel.swift`) while a second finger drags a bone out of a node on the canvas (`SkeletonTouchOverlay` in `Shared/UI/SkeletonCanvas.swift`). Three separate traps, all of which look like "the button is ignoring me":

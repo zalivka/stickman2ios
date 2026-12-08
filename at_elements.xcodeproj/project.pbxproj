@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		74PH00033054D000000CC4A9 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 74PH00023054D000000CC4A9 /* PostHog */; };
 		74BP00033054D200000CC4A9 /* BonePaper in Frameworks */ = {isa = PBXBuildFile; productRef = 74BP00023054D200000CC4A9 /* BonePaper */; };
 		74BS00033054D000000CC4A9 /* Bugsnag in Frameworks */ = {isa = PBXBuildFile; productRef = 74BS00023054D000000CC4A9 /* Bugsnag */; };
 		74FC00033054D100000CC4A9 /* FlexColorPicker in Frameworks */ = {isa = PBXBuildFile; productRef = 74FC00023054D100000CC4A9 /* FlexColorPicker */; };
@@ -28,6 +27,8 @@
 		74FF002774FF0001000CC4A9 /* libswresample.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 74FF000774FF0001000CC4A9 /* libswresample.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		74FF002874FF0001000CC4A9 /* libswscale.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 74FF000874FF0001000CC4A9 /* libswscale.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		74KF00033054D000000CC4A9 /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = 74KF00023054D000000CC4A9 /* Kingfisher */; };
+		74PH00033054D000000CC4A9 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 74PH00023054D000000CC4A9 /* PostHog */; };
+		74SK00023054E100000CC4A9 /* StoreKitConfig.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 74SK00013054E100000CC4A9 /* StoreKitConfig.storekit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -73,6 +74,7 @@
 		74FF000674FF0001000CC4A9 /* libavutil.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = libavutil.xcframework; sourceTree = "<group>"; };
 		74FF000774FF0001000CC4A9 /* libswresample.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = libswresample.xcframework; sourceTree = "<group>"; };
 		74FF000874FF0001000CC4A9 /* libswscale.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = libswscale.xcframework; sourceTree = "<group>"; };
+		74SK00013054E100000CC4A9 /* StoreKitConfig.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = StoreKitConfig.storekit; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -139,6 +141,7 @@
 			isa = PBXGroup;
 			children = (
 				749CC06930B3D6E100BD14E4 /* at_elements.xctestplan */,
+				74SK00013054E100000CC4A9 /* StoreKitConfig.storekit */,
 				743A52A13054CBF6000CC4A9 /* at_elements */,
 				743A53003054CBF5000CC4A9 /* at_elementsUITests */,
 				743A52B03054CBF6000CC4A9 /* Shared */,
@@ -274,6 +277,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				74SK00023054E100000CC4A9 /* StoreKitConfig.storekit in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -576,14 +580,6 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		74PH00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "posthog-ios" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/PostHog/posthog-ios.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 3.98.2;
-			};
-		};
 		74BS00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "bugsnag-cocoa" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/bugsnag/bugsnag-cocoa.git";
@@ -600,14 +596,17 @@
 				minimumVersion = 8.0.0;
 			};
 		};
+		74PH00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "posthog-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/PostHog/posthog-ios.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.98.2;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		74PH00023054D000000CC4A9 /* PostHog */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 74PH00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "posthog-ios" */;
-			productName = PostHog;
-		};
 		74BP00023054D200000CC4A9 /* BonePaper */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 74BP00013054D200000CC4A9 /* XCLocalSwiftPackageReference "Vendor/BonePaper" */;
@@ -627,6 +626,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 74KF00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "Kingfisher" */;
 			productName = Kingfisher;
+		};
+		74PH00023054D000000CC4A9 /* PostHog */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 74PH00013054D000000CC4A9 /* XCRemoteSwiftPackageReference "posthog-ios" */;
+			productName = PostHog;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

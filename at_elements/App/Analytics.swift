@@ -1,6 +1,22 @@
+import SwiftUI
+
+#if DEBUG
+enum Analytics {
+    static func boot() {}
+    static func refreshSuperProperties() {}
+    static func event(_: String) {}
+    static func event(_: String, _: [String: Any]) {}
+
+    @MainActor static func pushScreen(_: String) {}
+    @MainActor static func popScreen(_: String) {}
+}
+
+extension View {
+    func analyticsScreen(_: String) -> some View { self }
+}
+#else
 import PostHog
 import StoreKit
-import SwiftUI
 
 enum Analytics {
     private static let apiKey = "phc_kPKxH5gSyb5LSciYzVwfnVoo4BdDqHV222dtKm89GJmy"
@@ -11,10 +27,6 @@ enum Analytics {
         let config = PostHogConfig(projectToken: apiKey, host: host)
         config.captureScreenViews = false
         config.rageClickConfig.enabled = false
-        #if DEBUG
-        config.flushAt = 1
-        config.flushIntervalSeconds = 1
-        #endif
         PostHogSDK.shared.setup(config)
         refreshSuperProperties()
         Task {
@@ -72,3 +84,4 @@ extension View {
         modifier(AnalyticsScreenModifier(name: name))
     }
 }
+#endif

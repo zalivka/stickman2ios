@@ -18,9 +18,21 @@ struct CustomItemsListScreen: View {
     @State private var copyError = ""
     @State private var shareItem: CustomItems.Item?
     @State private var showingSlotsFullAlert = false
+    @State private var pendingCopy: CustomItems.Item?
     @State private var showingPaywall = false
     @State private var newHintToken = 0
     @State private var newHintVisible = false
+    #if DEBUG
+    @AppStorage(AppSettings.monetizationEnabledKey) private var debugMonetizationEnabled = AppSettings.defaultMonetizationEnabled
+    @AppStorage(AppSettings.limitProjectSlotsKey) private var debugLimitProjectSlots = true
+    #endif
+
+    private var limitProjectSlots: Bool {
+        #if DEBUG
+        let _ = (debugMonetizationEnabled, debugLimitProjectSlots)
+        #endif
+        return AppSettings.limitProjectSlots
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -94,6 +106,25 @@ struct CustomItemsListScreen: View {
         } message: {
             Text("You've reached the limit of \(AppSettings.defaultMaxCustomItems) custom items. Delete an item to make room, or upgrade to Pro to save unlimited custom items.")
         }
+        .alert("Last Free Slot", isPresented: Binding(
+            get: { pendingCopy != nil },
+            set: { if !$0 { pendingCopy = nil } }
+        )) {
+            Button("Duplicate Anyway") {
+                guard let item = pendingCopy else { return }
+                pendingCopy = nil
+                duplicateItem(item)
+            }
+            Button("Upgrade to Pro") {
+                pendingCopy = nil
+                showingPaywall = true
+            }
+            Button("Cancel", role: .cancel) {
+                pendingCopy = nil
+            }
+        } message: {
+            Text("This will use your last free custom-item slot. After duplicating, you must delete an item or upgrade to Pro to save a new one.")
+        }
         .sheet(isPresented: $showingPaywall) {
             PaywallSheet(source: "item_slots_limit_copy")
         }
@@ -102,7 +133,7 @@ struct CustomItemsListScreen: View {
     private var slotsGrid: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if AppSettings.limitProjectSlots && !items.isEmpty {
+                if limitProjectSlots && !items.isEmpty {
                     let maxSlots = AppSettings.defaultMaxCustomItems
                     let isFull = items.count >= maxSlots
                     HStack(spacing: 8) {
@@ -224,6 +255,14 @@ struct CustomItemsListScreen: View {
             showingSlotsFullAlert = true
             return
         }
+        if AppSettings.limitProjectSlots, CustomItems.usesLastFreeSlot(name: copyName) {
+            pendingCopy = item
+            return
+        }
+        duplicateItem(item)
+    }
+
+    private func duplicateItem(_ item: CustomItems.Item) {
         do {
             try CustomItems.copy(item, as: copyName)
             copyItem = nil

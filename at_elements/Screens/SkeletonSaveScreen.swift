@@ -13,6 +13,7 @@ struct SkeletonSaveScreen: View {
     @State private var pending: CustomItems.Item?
     @State private var saving = false
     @State private var showingSlotsFullAlert = false
+    @State private var showingLastSlotAlert = false
     @State private var showingPaywall = false
 
     init(
@@ -108,6 +109,17 @@ struct SkeletonSaveScreen: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("You've reached the limit of \(AppSettings.defaultMaxCustomItems) custom items. Upgrade to Pro to save more items, or tap an existing item below to override it.")
+        }
+        .alert("Last Free Slot", isPresented: $showingLastSlotAlert) {
+            Button("Save Anyway") {
+                saveNewItem()
+            }
+            Button("Upgrade to Pro") {
+                showingPaywall = true
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will use your last free custom-item slot. After saving, you must delete an item or upgrade to Pro to save a new one.")
         }
         .sheet(isPresented: $showingPaywall) {
             PaywallSheet(source: "item_slots_limit_save")
@@ -269,6 +281,14 @@ struct SkeletonSaveScreen: View {
             showingSlotsFullAlert = true
             return
         }
+        if AppSettings.limitProjectSlots, CustomItems.usesLastFreeSlot(name: name) {
+            showingLastSlotAlert = true
+            return
+        }
+        saveNewItem()
+    }
+
+    private func saveNewItem() {
         saving = true
         onSaveNew(name)
     }

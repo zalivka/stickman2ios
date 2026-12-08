@@ -25,6 +25,17 @@ struct LandingProjectsGrid: View {
     @StateObject private var opener = SceneOpener()
     @State private var shareItem: SavedScenes.Item?
     @State private var deleteItem: SavedScenes.Item?
+    #if DEBUG
+    @AppStorage(AppSettings.monetizationEnabledKey) private var debugMonetizationEnabled = AppSettings.defaultMonetizationEnabled
+    @AppStorage(AppSettings.limitProjectSlotsKey) private var debugLimitProjectSlots = true
+    #endif
+
+    private var limitProjectSlots: Bool {
+        #if DEBUG
+        let _ = (debugMonetizationEnabled, debugLimitProjectSlots)
+        #endif
+        return AppSettings.limitProjectSlots
+    }
 
     init(onOpen: ((SavedScenes.Item) -> Void)? = nil) {
         self.onOpen = onOpen
@@ -57,7 +68,7 @@ struct LandingProjectsGrid: View {
                         HStack(spacing: 8) {
                             LandingSectionHeader("SAVED")
                             Spacer(minLength: 0)
-                            if AppSettings.limitProjectSlots {
+                            if limitProjectSlots {
                                 let maxSlots = AppSettings.defaultMaxProjectSlots
                                 let isFull = savedItems.count >= maxSlots
                                 Text("\(savedItems.count) / \(maxSlots) FREE")

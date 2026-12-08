@@ -9,13 +9,13 @@ struct AppSettingsSheet: View {
     @State private var skeletonColorRGB: Int
     @State private var showingSkeletonColorPicker = false
     @State private var showingFileImporter = false
+    @State private var showingPaywall = false
     @State private var toast = ""
     #if DEBUG
     @State private var ignoreBmSample: Bool
     @State private var monetizationEnabled: Bool
     @State private var exportOutroLogo: Bool
     @State private var limitProjectSlots: Bool
-    @State private var showingPaywall = false
     #endif
     /// When set, a DEBUG-only Tutorial button discards the current scene and
     /// replays the intro. Nil (e.g. item editor) hides the button entirely.
@@ -62,11 +62,14 @@ struct AppSettingsSheet: View {
             allowsMultipleSelection: false,
             onCompletion: handleFileImport
         )
-        #if DEBUG
-        .sheet(isPresented: $showingPaywall) {
+        .sheet(isPresented: $showingPaywall, onDismiss: {
+            #if DEBUG
+            exportOutroLogo = AppSettings.exportOutroLogo
+            limitProjectSlots = AppSettings.limitProjectSlots
+            #endif
+        }) {
             PaywallSheet(source: "settings")
         }
-        #endif
     }
 
     private var topPanel: some View {
@@ -120,8 +123,6 @@ struct AppSettingsSheet: View {
             AppSettings.exportOutroLogo = exportOutroLogo
             AppSettings.limitProjectSlots = limitProjectSlots
             Analytics.refreshSuperProperties()
-            NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
-            NotificationCenter.default.post(name: .customItemsDidChange, object: nil)
             #endif
             dismiss()
         } label: {
@@ -146,11 +147,11 @@ struct AppSettingsSheet: View {
                     .foregroundStyle(SkeletonChrome.toolLabel)
                     .textCase(.uppercase)
                 ignoreBmSampleCard
-                exportOutroLogoCard
                 monetizationEnabledCard
                 if monetizationEnabled {
+                    exportOutroLogoCard
                     limitProjectSlotsCard
-                    paywallCard
+                    resetPurchaseCard
                 }
                 if onTutorial != nil {
                     tutorialCard
@@ -160,6 +161,9 @@ struct AppSettingsSheet: View {
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(SkeletonChrome.toolLabel)
                     .textCase(.uppercase)
+                if AppSettings.monetizationEnabled {
+                    proUnlockCard
+                }
                 onionSkeletonCard
                 skeletonColorCard
                 importCard
@@ -338,7 +342,7 @@ struct AppSettingsSheet: View {
 
     private var privacyCard: some View {
         Button {
-            UIApplication.shared.open(Self.privacyPolicyURL)
+            UIApplication.shared.open(AppSettings.privacyPolicyURL)
         } label: {
             HStack(alignment: .center, spacing: 12) {
                 Circle()
@@ -362,6 +366,45 @@ struct AppSettingsSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Privacy Policy")
+    }
+
+    private var proUnlockCard: some View {
+        let isPro = AppSettings.isPro
+        let cardContent = HStack(alignment: .center, spacing: 12) {
+            Circle()
+                .fill(SkeletonChrome.boneNew)
+                .frame(width: 18, height: 18)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(isPro ? "Drawing Cartoons PRO — Unlocked" : "Unlock Pro / Restore Purchases")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text(isPro ? "Full version active on this device" : "Remove watermark & unlock unlimited projects, items, and exports")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color.white.opacity(0.55))
+            }
+            Spacer(minLength: 8)
+            Image(systemName: isPro ? "checkmark.seal.fill" : "crown.fill")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(isPro ? SkeletonChrome.boneNew : .white)
+        }
+        .padding(.vertical, 14)
+        .padding(.horizontal, 16)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(0.05))
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+        return Button {
+            showingPaywall = true
+        } label: {
+            cardContent
+        }
+        .buttonStyle(.plain)
+        #if !DEBUG
+        .disabled(isPro)
+        #endif
+        .accessibilityLabel(isPro ? "Drawing Cartoons PRO Unlocked" : "Unlock Pro or Restore Purchases")
     }
 
     #if DEBUG
@@ -501,25 +544,28 @@ struct AppSettingsSheet: View {
         .accessibilityAddTraits(limitProjectSlots ? [.isSelected] : [])
     }
 
-    private var paywallCard: some View {
+    private var resetPurchaseCard: some View {
         Button {
-            showingPaywall = true
+            Purchases.shared.debugResetPurchase()
+            exportOutroLogo = AppSettings.exportOutroLogo
+            limitProjectSlots = AppSettings.limitProjectSlots
+            toast = "App purchase state reset"
         } label: {
             HStack(alignment: .center, spacing: 12) {
                 Circle()
                     .fill(Color.orange)
                     .frame(width: 18, height: 18)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Show Paywall (Dummy)")
+                    Text("Reset purchase")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text("Preview $9.99 one-time Pro upgrade sheet")
+                    Text("Clear Pro unlock for testing; keeps StoreKit's local test transaction")
                         .font(.system(size: 13))
                         .foregroundStyle(Color.white.opacity(0.55))
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 18, weight: .semibold))
+                Image(systemName: "arrow.counterclockwise")
+                    .font(.system(size: 22, weight: .regular))
                     .foregroundStyle(.white)
             }
             .padding(.vertical, 14)
@@ -531,7 +577,7 @@ struct AppSettingsSheet: View {
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Show Paywall (Dummy)")
+        .accessibilityLabel("Reset purchase")
     }
 
     /// DEBUG only: discards the current scene and replays the intro tutorial.
@@ -545,8 +591,6 @@ struct AppSettingsSheet: View {
             AppSettings.exportOutroLogo = exportOutroLogo
             AppSettings.limitProjectSlots = limitProjectSlots
             Analytics.refreshSuperProperties()
-            NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
-            NotificationCenter.default.post(name: .customItemsDidChange, object: nil)
             onTutorial?()
             dismiss()
         } label: {
@@ -595,8 +639,6 @@ struct AppSettingsSheet: View {
         #endif
         return "\(name) (\(code)) · \(mode)"
     }()
-
-    private static let privacyPolicyURL = URL(string: "https://dc2.app/privacy.html")!
 
     private static let applyGreen = Color(red: 0x99 / 255, green: 0xc9 / 255, blue: 0x3c / 255)
 }

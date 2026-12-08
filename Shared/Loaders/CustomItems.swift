@@ -111,6 +111,14 @@ nonisolated enum CustomItems {
         return collect().count < maxSlots
     }
 
+    /// True only when a new item consumes the last free slot. Overwrites never consume a slot.
+    static func usesLastFreeSlot(name rawName: String, maxSlots: Int = AppSettings.defaultMaxCustomItems) -> Bool {
+        let normalized = rawName.replacingOccurrences(of: " ", with: "_")
+        let dest = directory().appendingPathComponent("\(normalized).\(ext)")
+        return !FileManager.default.fileExists(atPath: dest.path)
+            && collect().count == maxSlots - 1
+    }
+
     static func item(systemName: String) -> Item? {
         collect().first { $0.systemName == systemName }
     }

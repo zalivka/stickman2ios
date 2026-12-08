@@ -41,7 +41,7 @@ Registered in `Analytics.boot()` and refreshed via `Analytics.refreshSuperProper
 | :--- | :--- | :--- |
 | `storefront` | `String` | `Storefront.current?.countryCode` (3-letter StoreKit storefront code, e.g. `"RUS"`, `"USA"`) |
 | `monetization_enabled` | `Bool` | `AppSettings.monetizationEnabled` |
-| `is_pro` | `Bool` | `AppSettings.isPro` (currently backed by DEBUG paywall state; will use StoreKit 2 entitlements once IAP ships) |
+| `is_pro` | `Bool` | `AppSettings.isPro` (backed by StoreKit 2 `Transaction.currentEntitlements` via `Purchases.swift`, with DEBUG toggle support) |
 
 ---
 
@@ -74,19 +74,15 @@ Registered in `Analytics.boot()` and refreshed via `Analytics.refreshSuperProper
 | `export_limit_hit` | `frames_number: Int` | `SceneEditorScreen.swift` | Free user attempts to export a scene longer than 50 keyframes | — |
 | `save_override_recent` | `slots_full: Bool` | `SceneEditorScreen.swift` (`SaveProjectSheet`) | User confirms overriding a recent saved scene | — |
 | `paywall_shown` | `source: "landing" \| "slots_limit_grid" \| "slots_limit_save" \| "item_slots_limit_save" \| "item_slots_limit_copy" \| "export_frames_limit" \| "settings"` | `PaywallSheet.swift` | Paywall sheet appears | — |
-| `paywall_dismissed` | `source: String` | `PaywallSheet.swift` | Paywall sheet closes without purchase/restore tap | — |
-| `purchase_started` | `product_id: String`, `source: String` | `PaywallSheet.swift` | User taps Unlock Pro | — |
-| `purchased` | `product_id: String`, `source: String` | `PaywallSheet.swift` (DEBUG dummy; move to StoreKit 2 verified handler when IAP ships) | Purchase succeeds | `TrialSubsActivity.java` |
-| `purchase_restored` | `found: Bool` | `PaywallSheet.swift` (dummy; move to StoreKit 2 restore handler when IAP ships) | User taps Restore Purchases | — |
+| `paywall_dismissed` | `source: String` | `PaywallSheet.swift` | Paywall sheet closes without completing a purchase, pending purchase, or restore | — |
+| `purchase_started` | `product_id: String`, `source: String` | `Purchases.swift` | User taps Unlock Pro | — |
+| `purchased` | `product_id: String`, `source: String` | `Purchases.swift` | StoreKit 2 verified purchase succeeds (including `"transaction_update"` for Ask-to-Buy / interrupted purchases) | `TrialSubsActivity.java` |
+| `purchase_failed` | `product_id: String`, `reason: "cancelled" \| "pending" \| "error"` | `Purchases.swift` | StoreKit 2 purchase fails, is pending, or is cancelled by user | — |
+| `purchase_restored` | `found: Bool` | `Purchases.swift` | User taps Restore Purchases (`AppStore.sync()`) | — |
 
 ---
 
 ## 3. Remaining Events To Add Later
-
-### Pending StoreKit 2 Integration
-| Event | Suggested properties | Where to fire | Why it matters |
-| :--- | :--- | :--- | :--- |
-| `purchase_failed` | `product_id: String`, `reason: "cancelled" \| "pending" \| "error"` | StoreKit 2 purchase handler | Spots billing/StoreKit failures vs user cancels (cannot fire until StoreKit 2 `Product.purchase()` is wired) |
 
 ### P1 — Feature Adoption (Android parity + iOS features)
 

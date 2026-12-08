@@ -12,6 +12,8 @@ struct LandingScreen: View {
     @StateObject private var opener = SceneOpener()
     #if DEBUG
     @AppStorage(AppSettings.monetizationEnabledKey) private var monetizationEnabled = AppSettings.defaultMonetizationEnabled
+    @AppStorage(AppSettings.exportOutroLogoKey) private var debugExportOutroLogo = true
+    @AppStorage(AppSettings.limitProjectSlotsKey) private var debugLimitProjectSlots = true
     @State private var openDesert = false
     @State private var openVillage = false
     @State private var openVillagePines = false
@@ -90,22 +92,30 @@ struct LandingScreen: View {
         .analyticsScreen("landing")
     }
 
+    private var isPro: Bool {
+        #if DEBUG
+        let _ = (debugExportOutroLogo, debugLimitProjectSlots)
+        #endif
+        return AppSettings.isPro
+    }
+
     private var topBar: some View {
-        HStack(spacing: 6) {
+        let pro = isPro
+        return HStack(spacing: 6) {
             Text(Self.appName)
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
             HStack(spacing: 3) {
                 Text(Self.versionName)
-                if AppSettings.isPro {
+                if pro {
                     Image(systemName: "crown.fill")
                 }
             }
             .font(.system(size: 11))
             .foregroundStyle(.white.opacity(0.45))
             .lineLimit(1)
-            if monetizationEnabled && !AppSettings.isPro {
+            if monetizationEnabled && !pro {
                 unlockProButton.padding(.leading, 4)
             }
             Spacer(minLength: 4)

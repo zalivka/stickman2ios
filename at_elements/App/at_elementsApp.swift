@@ -23,7 +23,10 @@ struct at_elementsApp: App {
     init() {
         Bugsnag.start(withApiKey: "dccd548d484444458d79bcaf1857e20f")
         AppSettings.boot()
+        #if !DEBUG
         Analytics.boot()
+        #endif
+        Purchases.shared.boot()
         Records.boot()
         BootLog.say("App.init")
         StickmanFonts.boot()
