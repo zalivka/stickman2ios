@@ -77,9 +77,9 @@ enum OutroSlateRenderer {
                 kern: 5.0 * s
             )
 
-            // "Drawing Cartoons PRO" at 76% from top (24% from bottom)
+            // "Drawing Cartoons 2" at 76% from top (24% from bottom)
             drawCenteredText(
-                "Drawing Cartoons PRO",
+                "Drawing Cartoons 2",
                 font: UIFont.systemFont(ofSize: max(16, 54 * s), weight: .heavy),
                 color: .white,
                 centerY: h * 0.76,

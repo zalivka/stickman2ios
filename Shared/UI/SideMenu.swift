@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum SideMenuAction: String {
+    case unlockPro
     case save
     case export
     case createItems
@@ -21,9 +22,17 @@ struct SideMenu: View {
     var onPick: (SideMenuAction) -> Void
     var exportDisabled = false
 
+    private var showUnlockPro: Bool {
+        AppSettings.monetizationEnabled && !AppSettings.isPro
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
+                if showUnlockPro {
+                    unlockRow
+                    divider
+                }
                 row(.save, "Save project", "square.and.arrow.down")
                 row(.export, "Export", "square.and.arrow.up")
                     .disabled(exportDisabled)
@@ -56,6 +65,29 @@ struct SideMenu: View {
             .frame(height: 1)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
+    }
+
+    private var unlockRow: some View {
+        Button {
+            onPick(.unlockPro)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(SkeletonChrome.bonesAccent)
+                    .frame(width: 22)
+                Text("Unlock PRO")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("menu_\(SideMenuAction.unlockPro.rawValue)")
     }
 
     private func row(_ action: SideMenuAction, _ title: String, _ systemName: String) -> some View {

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Drawing Cartoons PRO</string>
+	<string>Drawing Cartoons 2</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -46,9 +46,9 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>The app saves exported videos to your photo library.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Drawing Cartoons PRO does not use the camera. A linked video library references the camera API.</string>
+	<string>Drawing Cartoons 2 does not use the camera. A linked video library references the camera API.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Drawing Cartoons PRO does not use the microphone. A linked video library references the microphone API.</string>
+	<string>Drawing Cartoons 2 does not use the microphone. A linked video library references the microphone API.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

@@ -2,11 +2,11 @@
 
 Adapted from the [Play listing for Draw Cartoons 2](https://play.google.com/store/apps/details?id=com.zalivka.animation2).
 
-Ads, in-app purchases, and the paid unlocks (unlimited export, extra library, ad-free) are left out. This iOS app has no ads and no purchases. Export to Photos is part of the app.
+Freemium with a single one-time in-app purchase (`zalivka.animation.pro`) to unlock the full version (unlimited saved projects, unlimited custom items, unlimited export length, and no end-slate logo).
 
-## Name (19/30)
+## Name (18/30)
 
-Drawing Cartoons PRO
+Drawing Cartoons 2
 
 ## Subtitle (15/30)
 
@@ -18,7 +18,7 @@ Pose characters, tween the frames, build your own items, and export the movie to
 
 ## Description
 
-Drawing Cartoons PRO is an animation editor for making your own movies and cartoons. Pose a character, set the next pose, and the app fills in the frames between them.
+Drawing Cartoons 2 is an animation editor for making your own movies and cartoons. Pose a character, set the next pose, and the app fills in the frames between them.
 
 **Skeletal animation**
 Move the bones. You do not redraw the character on every frame.
@@ -37,6 +37,9 @@ Use characters, weapons, props, and effects, or paint a background.
 
 **Export**
 Save the finished movie to Photos.
+
+**Free Version & PRO Unlock**
+Try every animation tool, pack, and editor feature for free (up to 6 saved projects, 6 custom items, and video exports up to 50 keyframes with an end slate). Upgrade with a single one-time purchase to unlock unlimited saved projects, unlimited custom items, unlimited export length, and clean video exports with no end logo.
 
 No account. The app runs in landscape.
 

@@ -144,7 +144,25 @@ private struct ManifestBootView: View {
         ]
         for dir in dirs {
             do {
-                try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                if let attrs = try? fm.attributesOfItem(atPath: dir.path),
+                   let owner = attrs[.ownerAccountID] as? NSNumber,
+                   owner.uint32Value != getuid()
+                {
+                    // Parent (`at_elements`) is owned by the app user (501), so the app
+                    // can rename a root-owned directory out of the way and recreate a
+                    // writable one, then copy readable files across.
+                    let stale = dir.deletingLastPathComponent()
+                        .appendingPathComponent(".\(dir.lastPathComponent)_root_\(Int(Date().timeIntervalSince1970))", isDirectory: true)
+                    try fm.moveItem(at: dir, to: stale)
+                    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                    if let items = try? fm.contentsOfDirectory(at: stale, includingPropertiesForKeys: nil) {
+                        for item in items {
+                            try? fm.copyItem(at: item, to: dir.appendingPathComponent(item.lastPathComponent))
+                        }
+                    }
+                } else {
+                    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                }
             } catch {
                 print("App boot could not create \(dir.path): \(error)")
             }

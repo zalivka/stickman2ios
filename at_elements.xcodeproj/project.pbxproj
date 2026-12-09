@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		7453C17930C8ECFD00348C10 /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7453C17830C8ECFD00348C10 /* StoreKit.framework */; };
 		74BP00033054D200000CC4A9 /* BonePaper in Frameworks */ = {isa = PBXBuildFile; productRef = 74BP00023054D200000CC4A9 /* BonePaper */; };
 		74BS00033054D000000CC4A9 /* Bugsnag in Frameworks */ = {isa = PBXBuildFile; productRef = 74BS00023054D000000CC4A9 /* Bugsnag */; };
 		74FC00033054D100000CC4A9 /* FlexColorPicker in Frameworks */ = {isa = PBXBuildFile; productRef = 74FC00023054D100000CC4A9 /* FlexColorPicker */; };
@@ -65,6 +66,7 @@
 /* Begin PBXFileReference section */
 		743A529F3054CBF6000CC4A9 /* at_elements.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = at_elements.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		743A53003054CBF6000CC4A9 /* at_elementsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = at_elementsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7453C17830C8ECFD00348C10 /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 		749CC06930B3D6E100BD14E4 /* at_elements.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = at_elements.xctestplan; sourceTree = "<group>"; };
 		74FF000174FF0001000CC4A9 /* ffmpegkit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = ffmpegkit.xcframework; sourceTree = "<group>"; };
 		74FF000274FF0001000CC4A9 /* libavcodec.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = libavcodec.xcframework; sourceTree = "<group>"; };
@@ -119,6 +121,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				74FF001174FF0001000CC4A9 /* ffmpegkit.xcframework in Frameworks */,
+				7453C17930C8ECFD00348C10 /* StoreKit.framework in Frameworks */,
 				74FF001274FF0001000CC4A9 /* libavcodec.xcframework in Frameworks */,
 				74FF001374FF0001000CC4A9 /* libavdevice.xcframework in Frameworks */,
 				74FF001474FF0001000CC4A9 /* libavfilter.xcframework in Frameworks */,
@@ -146,6 +149,7 @@
 				743A53003054CBF5000CC4A9 /* at_elementsUITests */,
 				743A52B03054CBF6000CC4A9 /* Shared */,
 				74FF003074FF0001000CC4A9 /* FFmpeg */,
+				7453C17730C8ECFD00348C10 /* Frameworks */,
 				743A52A03054CBF6000CC4A9 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -157,6 +161,14 @@
 				743A53003054CBF6000CC4A9 /* at_elementsUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		7453C17730C8ECFD00348C10 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				7453C17830C8ECFD00348C10 /* StoreKit.framework */,
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 		74FF003074FF0001000CC4A9 /* FFmpeg */ = {
@@ -436,14 +448,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = 2X6F8N8723;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = at_elements/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Drawing Cartoons PRO";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Drawing Cartoons PRO does not use the camera. A linked video library references the camera API.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Drawing Cartoons PRO does not use the microphone. A linked video library references the microphone API.";
+				INFOPLIST_KEY_CFBundleDisplayName = "Drawing Cartoons 2";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Drawing Cartoons 2 does not use the camera. A linked video library references the camera API.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Drawing Cartoons 2 does not use the microphone. A linked video library references the microphone API.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "The app saves exported videos to your photo library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -455,7 +467,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = zalivka.animation;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -474,14 +486,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = 2X6F8N8723;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = at_elements/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Drawing Cartoons PRO";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Drawing Cartoons PRO does not use the camera. A linked video library references the camera API.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Drawing Cartoons PRO does not use the microphone. A linked video library references the microphone API.";
+				INFOPLIST_KEY_CFBundleDisplayName = "Drawing Cartoons 2";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Drawing Cartoons 2 does not use the camera. A linked video library references the camera API.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Drawing Cartoons 2 does not use the microphone. A linked video library references the microphone API.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "The app saves exported videos to your photo library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -493,7 +505,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = zalivka.animation;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

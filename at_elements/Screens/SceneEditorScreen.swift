@@ -1978,6 +1978,10 @@ struct SceneEditorScreen: View {
     private func pickMenu(_ action: SideMenuAction) {
         print("menu: \(action.rawValue)")
         showingMenu = false
+        if action == .unlockPro {
+            paywallSource = "side_menu"
+            return
+        }
         if action == .save {
             dismissAfterSave = false
             saveError = ""
