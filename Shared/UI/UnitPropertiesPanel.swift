@@ -8,6 +8,7 @@ struct UnitPropertiesPanel: View {
     static let pane = Color(red: 0x20 / 255, green: 0x20 / 255, blue: 0x20 / 255)
     static let accent = Color(red: 0, green: 0xbd / 255, blue: 0x78 / 255)
     private static let label = Color(white: 0.82)
+    private static let effectOn = Color(red: 1, green: 0x2E / 255, blue: 0x93 / 255)
     private static let activeGreen = Color(red: 0x99 / 255, green: 0xc9 / 255, blue: 0x3c / 255)
 
     var unit: StickmanUnit
@@ -91,7 +92,7 @@ struct UnitPropertiesPanel: View {
         }
         .onChange(of: unit.alpha) { _, alpha in
             if showingOpacity && !opacityTracking {
-                opacityPercent = Int(alpha * 100)
+                opacityPercent = Self.clampedOpacityPercent(alpha)
             }
         }
         .onChange(of: unit.effect.power) { _, power in
@@ -143,11 +144,16 @@ struct UnitPropertiesPanel: View {
                     })
                 }
                 actionButton("Delete", icon: "props_delete", enabled: !poseLocked && !colorLocked, action: onDelete)
-                actionButton("Opacity", icon: "props_opacity", enabled: !colorLocked) {
-                    opacityPercent = Int(unit.alpha * 100)
+                actionButton(opacityCaption, icon: "props_opacity", enabled: !colorLocked) {
+                    opacityPercent = Self.clampedOpacityPercent(unit.alpha)
                     showingOpacity = true
                 }
-                actionButton("Effects", icon: "props_effects", enabled: !colorLocked) {
+                actionButton(
+                    "Effects",
+                    icon: unit.effect.isZero ? "props_effects" : "btn_effects",
+                    enabled: !colorLocked,
+                    tint: unit.effect.isZero ? nil : Self.effectOn
+                ) {
                     effectPercent = Int((unit.effect.power * 100).rounded())
                     showingEffects = true
                 }
@@ -372,6 +378,18 @@ struct UnitPropertiesPanel: View {
         .accessibilityLabel("Animate")
     }
 
+    private static func clampedOpacityPercent(_ alpha: CGFloat) -> Int {
+        min(100, max(0, Int((alpha * 100).rounded())))
+    }
+
+    private var opacityCaption: String {
+        let pct = Self.clampedOpacityPercent(unit.alpha)
+        if pct == 100 {
+            return "Opacity"
+        }
+        return "Opacity\n\(pct)%"
+    }
+
     private var caption: String {
         if poseLocked || structureOwned {
             return "\(unit.name) [AUTO]"
@@ -392,6 +410,7 @@ struct UnitPropertiesPanel: View {
         _ label: String,
         icon: String,
         enabled: Bool = true,
+        tint: Color? = nil,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -401,7 +420,9 @@ struct UnitPropertiesPanel: View {
                     .frame(width: 45, height: 45)
                 Text(label)
                     .font(.system(size: 12))
-                    .foregroundStyle(Self.label)
+                    .foregroundStyle(tint ?? Self.label)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 2)
