@@ -113,7 +113,7 @@ extension BonePaperScreen {
                             opacity: tool == .eraser ? 1 : opacity,
                             color: tool == .eraser ? Color.black.opacity(0.28) : color,
                             zoom: zoom,
-                            label: tool == .eraser ? "Eraser" : "Brush",
+                            label: tool == .eraser ? "Eraser" : (tool == .line ? "Line" : "Brush"),
                             showsOpacity: tool != .eraser
                         )
                         .padding(.top, topClearance + BonePaperChrome.pad)
@@ -138,7 +138,7 @@ extension BonePaperScreen {
                             stage: stage,
                             onPick: { _ in
                                 if !tool.isFillMode && !tool.isStrokeMode {
-                                    tool = strokeMode
+                                    tool = .pen
                                 }
                             },
                             onPickTransparent: {
@@ -147,7 +147,7 @@ extension BonePaperScreen {
                             },
                             onSeekingBrightness: { dragging in
                                 if !tool.isFillMode && !tool.isStrokeMode {
-                                    tool = strokeMode
+                                    tool = .pen
                                 }
                                 if dragging {
                                     activeStrokeSetting = nil
@@ -159,7 +159,7 @@ extension BonePaperScreen {
                             },
                             onFlashPreview: {
                                 if !tool.isFillMode && !tool.isStrokeMode {
-                                    tool = strokeMode
+                                    tool = .pen
                                 }
                                 flashStrokePreview()
                             }
@@ -237,7 +237,6 @@ extension BonePaperScreen {
                 .overlay(alignment: .bottomLeading) {
                     BonePaperStrokeControls(
                         tool: $tool,
-                        strokeMode: $strokeMode,
                         fillMode: $fillMode,
                         brushSize: $brushSize,
                         eraserSize: $eraserSize,

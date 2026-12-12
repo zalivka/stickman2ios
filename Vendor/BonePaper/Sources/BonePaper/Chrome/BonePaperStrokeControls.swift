@@ -3,7 +3,6 @@ import UIKit
 
 struct BonePaperStrokeControls: View {
     @Binding var tool: BonePaperTool
-    @Binding var strokeMode: BonePaperTool
     @Binding var fillMode: BonePaperTool
     @Binding var brushSize: CGFloat
     @Binding var eraserSize: CGFloat
@@ -54,6 +53,7 @@ struct BonePaperStrokeControls: View {
                 VStack(alignment: .leading, spacing: itemSpacing) {
                     modeControl
                     brushControl
+                    lineControl
                     opacityControl
                     eraserControl
                 }
@@ -104,21 +104,31 @@ struct BonePaperStrokeControls: View {
             range: BonePaperBrush.sizeRange,
             marks: brushMarks,
             color: color,
-            selected: tool.isStrokeMode,
+            selected: tool == .pen,
             enabled: brushAndOpacityEnabled,
             showsCaption: isPad,
-            strokeMode: strokeMode,
             activeSetting: $activeSetting,
             onActivate: {
-                tool = strokeMode
+                tool = .pen
             },
-            onSelectStrokeMode: { picked in
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    strokeMode = picked
-                    tool = picked
-                }
+            onSeeking: onSeeking,
+            onFlashPreview: onFlashPreview
+        )
+    }
+
+    private var lineControl: some View {
+        BonePaperDragControl(
+            setting: .line,
+            value: $brushSize,
+            range: BonePaperBrush.sizeRange,
+            marks: brushMarks,
+            color: color,
+            selected: tool == .line,
+            enabled: brushAndOpacityEnabled,
+            showsCaption: isPad,
+            activeSetting: $activeSetting,
+            onActivate: {
+                tool = .line
             },
             onSeeking: onSeeking,
             onFlashPreview: onFlashPreview
@@ -138,7 +148,7 @@ struct BonePaperStrokeControls: View {
             activeSetting: $activeSetting,
             onActivate: {
                 if !tool.isFillMode && !tool.isStrokeMode {
-                    tool = strokeMode
+                    tool = .pen
                 }
             },
             onSeeking: onSeeking,
@@ -399,6 +409,7 @@ private struct BonePaperModeControl: View {
 enum BonePaperStrokeSetting: Equatable {
     case mode
     case size
+    case line
     case opacity
     case eraser
 
@@ -406,6 +417,7 @@ enum BonePaperStrokeSetting: Equatable {
         switch self {
         case .mode: "bucket"
         case .size: "brush"
+        case .line: "line"
         case .opacity: "opacity"
         case .eraser: "erase"
         }

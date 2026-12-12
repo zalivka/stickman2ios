@@ -13,7 +13,6 @@ public struct BonePaperScreen: View {
     @StateObject var document: BonePaperDocument
     @StateObject var framesSession: BonePaperFramesSession
     @State var tool: BonePaperTool = UIColor(BonePaperToolStore.color).cgColor.alpha == 0 ? .bucket : .pen
-    @State var strokeMode: BonePaperTool = .pen
     @State var fillMode: BonePaperTool = .bucket
     @State var color: Color = BonePaperToolStore.color
     @State var activeSwatchBaseColor: Color = BonePaperToolStore.color
