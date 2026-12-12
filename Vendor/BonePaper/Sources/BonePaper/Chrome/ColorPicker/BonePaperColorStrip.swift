@@ -45,6 +45,7 @@ private struct BonePaperPipetteButton: View {
     private var sample: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { value in
+                stage.setPipetteActive(true)
                 hover = stage.sampleColor(atWindow: value.location).map(Color.init)
             }
             .onEnded { value in
@@ -54,6 +55,7 @@ private struct BonePaperPipetteButton: View {
                     BonePaperColorStore.remember(hex)
                     onPick()
                 }
+                stage.setPipetteActive(false)
                 stage.clearCursor()
                 hover = nil
             }

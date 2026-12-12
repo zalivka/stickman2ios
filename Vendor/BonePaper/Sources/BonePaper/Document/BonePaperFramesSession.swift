@@ -64,6 +64,7 @@ public final class BonePaperFramesSession: ObservableObject {
     @Published public private(set) var frames: [BonePaperFrameSnapshot] = []
     @Published public private(set) var selectedState: Int = 0
     @Published public private(set) var previousFrameOnion: CGImage? = nil
+    @Published private(set) var previousFrameOnionColor: CGImage? = nil
 
     private let emptyWidth: Int
     private let emptyHeight: Int
@@ -407,11 +408,18 @@ public final class BonePaperFramesSession: ObservableObject {
               frames.indices.contains(selectedState),
               frames.indices.contains(selectedState - 1) else {
             previousFrameOnion = nil
+            previousFrameOnionColor = nil
             return
         }
         let active = frames[selectedState]
         let prev = frames[selectedState - 1]
-        previousFrameOnion = Self.renderPreviousFrameOnion(previous: prev, active: active)
+        if let pair = Self.renderPreviousFrameOnion(previous: prev, active: active) {
+            previousFrameOnion = pair.pale
+            previousFrameOnionColor = pair.color
+        } else {
+            previousFrameOnion = nil
+            previousFrameOnionColor = nil
+        }
     }
 
     private static let onionCIContext = CIContext(options: nil)
@@ -419,7 +427,7 @@ public final class BonePaperFramesSession: ObservableObject {
     private static func renderPreviousFrameOnion(
         previous: BonePaperFrameSnapshot,
         active: BonePaperFrameSnapshot
-    ) -> CGImage? {
+    ) -> (pale: CGImage, color: CGImage)? {
         let worldSize = BonePaperDocument.maxSide
         let activeStartX = CGFloat(active.originX + active.extraLeft) - active.baseXOffset
         let activeStartY = CGFloat(active.originY + active.extraTop) - active.baseYOffset
@@ -462,6 +470,10 @@ public final class BonePaperFramesSession: ObservableObject {
             return nil
         }
         let extent = CGRect(x: 0, y: 0, width: worldSize, height: worldSize)
-        return onionCIContext.createCGImage(output, from: extent)
+        guard let pale = onionCIContext.createCGImage(output, from: extent) else {
+            return nil
+        }
+        let color = BonePaperDocument.copyPremultipliedLast(cgRaster, label: "BonePaper previous frame onion")
+        return (pale: pale, color: color)
     }
 }

@@ -287,6 +287,7 @@ struct SkeletonScreen: View {
                 defaultXOffset: session.baseAsset.xOffset,
                 defaultYOffset: session.baseAsset.yOffset,
                 onion: session.onion,
+                onionColor: session.onionColor,
                 placement: session.placement,
                 onApplyFrames: { exportedFrames, selectedState in
                     applyBonePaper(
@@ -428,6 +429,7 @@ struct SkeletonScreen: View {
         let initialState: Int
         let boneLength: CGFloat
         let onion: CGImage?
+        let onionColor: CGImage?
         let placement: BonePaperPlacement?
     }
 
@@ -485,6 +487,7 @@ struct SkeletonScreen: View {
             initialState: unit.assetsState,
             length: UnitAssets.defaultBoneLength,
             onion: nil,
+            onionColor: nil,
             placement: nil
         )
     }
@@ -526,7 +529,7 @@ struct SkeletonScreen: View {
         let nativeFlipped = activeAsset.nativeFlipped
         let mirror = FeatureFlags.bonePaperKeepsBoneAngle && unit.flipped && !nativeFlipped
         // A failed onion preview does not block editing; the drawer opens without it.
-        let onion = try? SkeletonOnion.worldOverlay(
+        let overlay = try? SkeletonOnion.worldOverlay(
             unit: unit,
             assets: assets,
             excludeFrom: from,
@@ -543,7 +546,8 @@ struct SkeletonScreen: View {
             stateAssets: stateList.isEmpty ? [activeAsset] : stateList,
             initialState: unit.assetsState,
             length: length,
-            onion: onion,
+            onion: overlay?.pale,
+            onionColor: overlay?.color,
             placement: FeatureFlags.bonePaperKeepsBoneAngle
                 ? bonePaperPlacement(start: startPt, end: endPt, mirror: mirror, unitScale: unit.scale)
                 : nil
@@ -586,6 +590,7 @@ struct SkeletonScreen: View {
             initialState: 0,
             length: length,
             onion: nil,
+            onionColor: nil,
             placement: nil
         )
     }
@@ -596,6 +601,7 @@ struct SkeletonScreen: View {
         initialState: Int,
         length: CGFloat,
         onion: CGImage?,
+        onionColor: CGImage?,
         placement: BonePaperPlacement?
     ) {
         let limit = BonePaperScreen.worldSide
@@ -627,6 +633,7 @@ struct SkeletonScreen: View {
             initialState: initialState,
             boneLength: length,
             onion: onion,
+            onionColor: onionColor,
             placement: placement
         )
         var transaction = Transaction()

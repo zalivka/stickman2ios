@@ -67,7 +67,12 @@ final class BonePaperStage {
         view.zoomBack(duration: duration, completion: completion)
     }
 
-    /// Colour under a window point. Black when the point misses the picture. Nil on a clear pixel.
+    func setPipetteActive(_ active: Bool) {
+        view?.paper.setPipetteActive(active)
+    }
+
+    /// Colour under a window point. Ink wins. A clear pixel samples the colour onion.
+    /// Outside the picture, a miss is black. Inside, a miss is nil.
     func sampleColor(atWindow point: CGPoint) -> UIColor? {
         guard let view else {
             return nil

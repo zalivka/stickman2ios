@@ -45,6 +45,7 @@ public struct BonePaperScreen: View {
     let staticBoneStart: CGPoint?
     let staticBoneTip: CGPoint?
     let onion: CGImage?
+    let onionColor: CGImage?
     let paper: UIColor?
     let placement: BonePaperPlacement?
     let supportsFramesStrip: Bool
@@ -64,6 +65,7 @@ public struct BonePaperScreen: View {
         boneStart: CGPoint?,
         boneTip: CGPoint?,
         onion: CGImage? = nil,
+        onionColor: CGImage? = nil,
         placement: BonePaperPlacement? = nil,
         /// Full-resolution paint buffer for `source`, `sample` times its size. Copied in without
         /// scaling so reopening loses no quality. A size mismatch falls back to the upscaled source.
@@ -76,9 +78,7 @@ public struct BonePaperScreen: View {
         if placement != nil, onClose == nil {
             fatalError("BonePaperScreen placement without onClose")
         }
-        if let onion, onion.width != Self.worldSide || onion.height != Self.worldSide {
-            fatalError("BonePaperScreen onion \(onion.width)x\(onion.height) != \(Self.worldSide)")
-        }
+        let checkedOnion = Self.checkedOnion(pale: onion, color: onionColor)
         if placement != nil, boneStart == nil || boneTip == nil {
             fatalError("BonePaperScreen placement without a bone")
         }
@@ -139,7 +139,8 @@ public struct BonePaperScreen: View {
         let hasBone = boneStart != nil && boneTip != nil
         self.staticBoneStart = boneStart
         self.staticBoneTip = boneTip
-        self.onion = onion
+        self.onion = checkedOnion.pale
+        self.onionColor = checkedOnion.color
         self.paper = nil
         self.placement = placement
         self.supportsFramesStrip = hasBone
@@ -158,6 +159,7 @@ public struct BonePaperScreen: View {
         defaultXOffset: CGFloat = 0,
         defaultYOffset: CGFloat = 0,
         onion: CGImage? = nil,
+        onionColor: CGImage? = nil,
         placement: BonePaperPlacement? = nil,
         onApplyFrames: @escaping ([BonePaperFrameExport], Int) -> Void,
         onClose: (() -> Void)? = nil
@@ -165,9 +167,7 @@ public struct BonePaperScreen: View {
         if placement != nil, onClose == nil {
             fatalError("BonePaperScreen placement without onClose")
         }
-        if let onion, onion.width != Self.worldSide || onion.height != Self.worldSide {
-            fatalError("BonePaperScreen onion \(onion.width)x\(onion.height) != \(Self.worldSide)")
-        }
+        let checkedOnion = Self.checkedOnion(pale: onion, color: onionColor)
         let session = BonePaperFramesSession(
             inputs: frames,
             initialState: initialState,
@@ -195,7 +195,8 @@ public struct BonePaperScreen: View {
         self.boneLength = boneLength
         self.staticBoneStart = nil
         self.staticBoneTip = nil
-        self.onion = onion
+        self.onion = checkedOnion.pale
+        self.onionColor = checkedOnion.color
         self.paper = nil
         self.placement = placement
         self.supportsFramesStrip = true
@@ -220,6 +221,7 @@ public struct BonePaperScreen: View {
         staticBoneStart = nil
         staticBoneTip = nil
         onion = nil
+        onionColor = nil
         paper = sheet.paper
         placement = nil
         supportsFramesStrip = false
@@ -244,6 +246,7 @@ public struct BonePaperScreen: View {
         staticBoneStart = nil
         staticBoneTip = nil
         onion = nil
+        onionColor = nil
         paper = sheet.paper
         placement = nil
         supportsFramesStrip = false
@@ -268,12 +271,29 @@ public struct BonePaperScreen: View {
         staticBoneStart = nil
         staticBoneTip = nil
         onion = nil
+        onionColor = nil
         paper = sheet.paper
         placement = nil
         supportsFramesStrip = false
         self.onApply = onApply
         onApplyFrames = nil
         onClose = nil
+    }
+
+    private static func checkedOnion(pale: CGImage?, color: CGImage?) -> (pale: CGImage?, color: CGImage?) {
+        if (pale == nil) != (color == nil) {
+            fatalError("BonePaperScreen onion and onionColor must both be set or both be nil")
+        }
+        if let pale, pale.width != worldSide || pale.height != worldSide {
+            fatalError("BonePaperScreen onion \(pale.width)x\(pale.height) != \(worldSide)")
+        }
+        if let color, color.width != worldSide || color.height != worldSide {
+            fatalError("BonePaperScreen onionColor \(color.width)x\(color.height) != \(worldSide)")
+        }
+        let stored = color.map {
+            BonePaperDocument.copyPremultipliedLast($0, label: "BonePaperScreen onionColor")
+        }
+        return (pale, stored)
     }
 
     var activeBoneStart: CGPoint? {
@@ -299,5 +319,12 @@ public struct BonePaperScreen: View {
             return framesSession.previousFrameOnion
         }
         return onion
+    }
+
+    var activeOnionColor: CGImage? {
+        if framesSession.selectedState > 0 {
+            return framesSession.previousFrameOnionColor
+        }
+        return onionColor
     }
 }

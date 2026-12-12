@@ -2,6 +2,13 @@ import CoreImage
 import CoreGraphics
 import UIKit
 
+struct SkeletonOnionOverlay {
+    /// Source colours. The pipette samples this and shows it while the finger is down.
+    let color: CGImage
+    /// Desaturated image drawn at rest.
+    let pale: CGImage
+}
+
 enum SkeletonOnion {
     static func worldOverlay(
         unit: StickmanUnit,
@@ -13,7 +20,7 @@ enum SkeletonOnion {
         pngHeight: Int,
         boneStartPNG: CGPoint,
         mirror: Bool
-    ) throws -> CGImage? {
+    ) throws -> SkeletonOnionOverlay? {
         if worldSize < 1 {
             throw SceneLoadError(message: "SkeletonOnion worldSize \(worldSize)")
         }
@@ -107,7 +114,8 @@ enum SkeletonOnion {
         guard let cgRaster = raster.cgImage else {
             throw SceneLoadError(message: "SkeletonOnion '\(unit.name)' raster failed")
         }
-        return try Self.pale(cgRaster, worldSize: worldSize, name: unit.name)
+        let pale = try Self.pale(cgRaster, worldSize: worldSize, name: unit.name)
+        return SkeletonOnionOverlay(color: cgRaster, pale: pale)
     }
 
     private static func pale(_ image: CGImage, worldSize: Int, name: String) throws -> CGImage {

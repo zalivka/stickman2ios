@@ -11,6 +11,9 @@ final class BonePaperDrawView: UIView {
     var boneStart: CGPoint?
     var boneTip: CGPoint?
     var onion: CGImage?
+    /// Source-colour twin of `onion`. Shown only while the pipette is down.
+    var onionColor: CGImage?
+    var pipetteActive = false
     /// Sheet colour drawn under the bitmap rect in place of the checker.
     var paperColor: UIColor?
     var onCommitStroke: (() -> Void)?
@@ -142,18 +145,39 @@ final class BonePaperDrawView: UIView {
         }
     }
 
+    func setPipetteActive(_ active: Bool) {
+        if pipetteActive == active {
+            return
+        }
+        pipetteActive = active
+        applyOnionImage()
+    }
+
+    private var visibleOnion: CGImage? {
+        if pipetteActive, let onionColor {
+            return onionColor
+        }
+        return onion
+    }
+
+    private func applyOnionImage() {
+        let image = visibleOnion
+        if displayedOnion === image {
+            return
+        }
+        displayedOnion = image
+        if let image {
+            onionView.image = UIImage(cgImage: image)
+            onionView.isHidden = false
+        } else {
+            onionView.image = nil
+            onionView.isHidden = true
+        }
+    }
+
     func show(_ document: BonePaperDocument) {
         onionView.frame = bounds
-        if displayedOnion !== onion {
-            displayedOnion = onion
-            if let onion {
-                onionView.image = UIImage(cgImage: onion)
-                onionView.isHidden = false
-            } else {
-                onionView.image = nil
-                onionView.isHidden = true
-            }
-        }
+        applyOnionImage()
         let rect = bitmapRect(document)
         let clipRect = (boneStart != nil && boneTip != nil) ? bounds : rect
         bitmapClipView.frame = clipRect

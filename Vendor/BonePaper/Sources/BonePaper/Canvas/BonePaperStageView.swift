@@ -484,7 +484,7 @@ final class BonePaperStageView: UIView, UIGestureRecognizerDelegate {
     }
 
     /// Window point → paint-buffer pixel, through the same transform that draws the paper.
-    /// A point outside the picture is black. A clear pixel is nil.
+    /// Ink wins. A clear pixel samples the colour onion. Outside the picture, a miss is black; inside, a miss is nil.
     func sampleColor(atWindow point: CGPoint) -> UIColor? {
         guard let document = paper.document else {
             return nil
@@ -502,10 +502,17 @@ final class BonePaperStageView: UIView, UIGestureRecognizerDelegate {
         let scale = CGFloat(BonePaperDocument.sample)
         let px = Int(floor((at.x - CGFloat(document.originX)) * scale))
         let py = Int(floor((at.y - CGFloat(document.originY)) * scale))
-        if px < 0 || py < 0 || px >= document.pixelWidth || py >= document.pixelHeight {
-            return .black
+        let inside = px >= 0 && py >= 0 && px < document.pixelWidth && py < document.pixelHeight
+        if inside, let ink = document.color(atPixel: px, y: py) {
+            return ink
         }
-        return document.color(atPixel: px, y: py)
+        let ox = Int(floor(at.x))
+        let oy = Int(floor(at.y))
+        if let onion = paper.onionColor,
+           let hit = BonePaperDocument.readPixel(onion, x: ox, y: oy, opaque: true, label: "BonePaper onion") {
+            return hit
+        }
+        return inside ? nil : .black
     }
 
     func zoomBack(duration: TimeInterval, completion: @escaping () -> Void) {

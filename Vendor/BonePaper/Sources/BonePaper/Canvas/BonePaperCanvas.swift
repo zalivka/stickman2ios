@@ -10,6 +10,7 @@ struct BonePaperCanvas: UIViewRepresentable {
     var boneStart: CGPoint?
     var boneTip: CGPoint?
     var onion: CGImage?
+    var onionColor: CGImage?
     var paper: UIColor?
     var placement: BonePaperPlacement?
     var stage: BonePaperStage
@@ -39,6 +40,7 @@ struct BonePaperCanvas: UIViewRepresentable {
         view.paper.boneStart = boneStart
         view.paper.boneTip = boneTip
         view.paper.onion = onion
+        view.paper.onionColor = onionColor
         view.paper.paperColor = paper
         view.paper.onCommitStroke = onCommitStroke
         view.onZoom = { zoom.wrappedValue = $0 }

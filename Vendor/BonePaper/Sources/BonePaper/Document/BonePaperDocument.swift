@@ -963,24 +963,45 @@ public final class BonePaperDocument: ObservableObject {
     /// Colour under one paint-buffer pixel. `x` and `y` grow right and down from the top of the picture.
     /// Nil when the pixel is outside the picture or fully transparent.
     func color(atPixel x: Int, y: Int) -> UIColor? {
-        let image = preview
+        Self.readPixel(preview, x: x, y: y, opaque: false, label: "BonePaperDocument preview")
+    }
+
+    /// Draws `image` into a 32-bit premultipliedLast buffer so `readPixel` can read it.
+    /// Row 0 stays the top, same as every other image drawn into a paper buffer.
+    static func copyPremultipliedLast(_ image: CGImage, label: String) -> CGImage {
+        let w = image.width
+        let h = image.height
+        if w < 1 || h < 1 {
+            fatalError("\(label) \(w)x\(h)")
+        }
+        let ctx = makeBuffer(width: w, height: h)
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let out = ctx.makeImage() else {
+            fatalError("\(label) copy failed")
+        }
+        return out
+    }
+
+    /// Nil when `(x, y)` is outside `image` or the pixel is fully transparent.
+    /// `opaque` returns the un-premultiplied RGB with alpha 1. Fatal unless the buffer is 32-bit last or premultipliedLast.
+    static func readPixel(_ image: CGImage, x: Int, y: Int, opaque: Bool, label: String) -> UIColor? {
         if x < 0 || y < 0 || x >= image.width || y >= image.height {
             return nil
         }
         let alpha = image.alphaInfo
         if alpha != .premultipliedLast && alpha != .last {
-            fatalError("BonePaperDocument preview alpha \(alpha.rawValue)")
+            fatalError("\(label) alpha \(alpha.rawValue)")
         }
         if image.bitsPerPixel != 32 {
-            fatalError("BonePaperDocument preview bpp \(image.bitsPerPixel)")
+            fatalError("\(label) bpp \(image.bitsPerPixel)")
         }
         guard let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else {
-            fatalError("BonePaperDocument preview has no pixels")
+            fatalError("\(label) has no pixels")
         }
         let row = image.bytesPerRow
         let i = y * row + x * 4
         if i < 0 || i + 4 > CFDataGetLength(data) {
-            fatalError("BonePaperDocument preview pixel \(x),\(y) outside \(CFDataGetLength(data)) bytes")
+            fatalError("\(label) pixel \(x),\(y) outside \(CFDataGetLength(data)) bytes")
         }
         let a = bytes[i + 3]
         if a == 0 {
@@ -991,7 +1012,7 @@ public final class BonePaperDocument: ObservableObject {
             red: min(CGFloat(bytes[i]) / 255 * straight, 1),
             green: min(CGFloat(bytes[i + 1]) / 255 * straight, 1),
             blue: min(CGFloat(bytes[i + 2]) / 255 * straight, 1),
-            alpha: CGFloat(a) / 255
+            alpha: opaque ? 1 : CGFloat(a) / 255
         )
     }
 

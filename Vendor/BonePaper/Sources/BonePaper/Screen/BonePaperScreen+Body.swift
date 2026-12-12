@@ -29,6 +29,7 @@ extension BonePaperScreen {
                         boneStart: activeBoneStart,
                         boneTip: activeBoneTip,
                         onion: activeOnion,
+                        onionColor: activeOnionColor,
                         paper: paper,
                         placement: placement,
                         stage: stage,
