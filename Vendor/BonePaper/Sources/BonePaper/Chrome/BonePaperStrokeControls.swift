@@ -20,6 +20,7 @@ struct BonePaperStrokeControls: View {
     var canRedo: Bool
     var onRedo: () -> Void
     var color: Color
+    var onToolInteraction: () -> Void = {}
     var onSeeking: (Bool) -> Void
     var onFlashPreview: () -> Void
     var bottomInset: CGFloat = 0
@@ -84,6 +85,7 @@ struct BonePaperStrokeControls: View {
             showsCaption: isPad,
             activeSetting: $activeSetting,
             onSelectMode: { picked in
+                onToolInteraction()
                 if !brushAndOpacityEnabled && picked != .bucket {
                     return
                 }
@@ -109,6 +111,7 @@ struct BonePaperStrokeControls: View {
             showsCaption: isPad,
             activeSetting: $activeSetting,
             onActivate: {
+                onToolInteraction()
                 tool = .pen
             },
             onSeeking: onSeeking,
@@ -128,6 +131,7 @@ struct BonePaperStrokeControls: View {
             showsCaption: isPad,
             activeSetting: $activeSetting,
             onActivate: {
+                onToolInteraction()
                 tool = .line
             },
             onSeeking: onSeeking,
@@ -147,6 +151,7 @@ struct BonePaperStrokeControls: View {
             showsCaption: isPad,
             activeSetting: $activeSetting,
             onActivate: {
+                onToolInteraction()
                 if !tool.isFillMode && !tool.isStrokeMode {
                     tool = .pen
                 }
@@ -167,7 +172,10 @@ struct BonePaperStrokeControls: View {
             enabled: true,
             showsCaption: isPad,
             activeSetting: $activeSetting,
-            onActivate: { tool = .eraser },
+            onActivate: {
+                onToolInteraction()
+                tool = .eraser
+            },
             onSeeking: onSeeking,
             onFlashPreview: onFlashPreview
         )

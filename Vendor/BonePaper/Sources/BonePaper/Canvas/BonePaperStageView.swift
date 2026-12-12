@@ -131,7 +131,7 @@ final class BonePaperStageView: UIView, UIGestureRecognizerDelegate {
 
     func setPanMode(_ on: Bool) {
         panModeRequested = on
-        let effectivePan = on && imagePlacement == nil && canvasTransform == nil
+        let effectivePan = on && imagePlacement == nil && canvasTransform == nil && !paper.pipetteArmed
         paper.isUserInteractionEnabled = !effectivePan
         pan.minimumNumberOfTouches = effectivePan ? 1 : 2
         let cameraGesturesEnabled = canvasTransform == nil

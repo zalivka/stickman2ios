@@ -67,8 +67,8 @@ final class BonePaperStage {
         view.zoomBack(duration: duration, completion: completion)
     }
 
-    func setPipetteActive(_ active: Bool) {
-        view?.paper.setPipetteActive(active)
+    func setPipetteDragging(_ dragging: Bool) {
+        view?.paper.setPipetteDragging(dragging)
     }
 
     /// Colour under a window point. Ink wins. A clear pixel samples the colour onion.

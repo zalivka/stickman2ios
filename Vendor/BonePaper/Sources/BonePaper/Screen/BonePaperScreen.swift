@@ -27,6 +27,7 @@ public struct BonePaperScreen: View {
     @State var activeSwatchTrack: BonePaperActiveSwatchTrack?
     @State var stage = BonePaperStage()
     @State var hoverColor: Color?
+    @State var pipetteArmed = false
     @State var chromeOpacity: Double
     @State var leaving = false
     @State var showFillWait = false

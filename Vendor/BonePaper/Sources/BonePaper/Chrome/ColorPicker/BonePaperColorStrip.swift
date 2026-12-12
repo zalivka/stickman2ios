@@ -19,45 +19,79 @@ struct BonePaperPipettePreview: View {
 
 private struct BonePaperPipetteButton: View {
     var stage: BonePaperStage
-    @Binding var color: Color
     @Binding var hover: Color?
-    var onPick: () -> Void
+    @Binding var armed: Bool
+    var onCommitColor: (UIColor) -> Void
 
     private static let side: CGFloat = 36
 
-    var body: some View {
-        Image(systemName: "eyedropper")
-            .font(.system(size: 19, weight: .semibold))
-            .foregroundStyle(Color(white: 0.15))
-            .frame(width: Self.side, height: Self.side)
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .stroke(Color(white: 0.45), lineWidth: 1)
-            }
-            .contentShape(Rectangle())
-            .gesture(sample)
-            .accessibilityLabel("Color pipette")
-            .accessibilityAddTraits(.isButton)
+    @State private var didLeaveButton = false
+
+    private var highlighted: Bool {
+        armed || didLeaveButton
     }
 
-    private var sample: some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .global)
-            .onChanged { value in
-                stage.setPipetteActive(true)
-                hover = stage.sampleColor(atWindow: value.location).map(Color.init)
-            }
-            .onEnded { value in
-                if let picked = stage.sampleColor(atWindow: value.location) {
-                    let hex = BonePaperColorStore.hex(from: picked)
-                    color = BonePaperColorStore.color(from: hex)
-                    BonePaperColorStore.remember(hex)
-                    onPick()
+    var body: some View {
+        GeometryReader { geo in
+            let buttonRect = geo.frame(in: .global)
+            Image(systemName: "eyedropper")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(highlighted ? Color.white : Color(white: 0.15))
+                .frame(width: Self.side, height: Self.side)
+                .background(highlighted ? BonePaperChrome.selected : Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .stroke(highlighted ? Color.white.opacity(0.6) : Color(white: 0.45), lineWidth: 1)
                 }
-                stage.setPipetteActive(false)
+                .contentShape(Rectangle())
+                .gesture(sample(buttonRect: buttonRect))
+        }
+        .frame(width: Self.side, height: Self.side)
+        .onDisappear {
+            if didLeaveButton {
+                didLeaveButton = false
+                stage.setPipetteDragging(false)
                 stage.clearCursor()
                 hover = nil
+            }
+        }
+        .accessibilityLabel("Color pipette")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(armed ? .isSelected : [])
+    }
+
+    private func sample(buttonRect: CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .onChanged { value in
+                if !didLeaveButton {
+                    guard !buttonRect.contains(value.location) else { return }
+                    didLeaveButton = true
+                    stage.setPipetteDragging(true)
+                }
+                if buttonRect.contains(value.location) {
+                    hover = nil
+                    stage.clearCursor()
+                } else {
+                    hover = stage.sampleColor(atWindow: value.location).map(Color.init)
+                }
+            }
+            .onEnded { value in
+                if didLeaveButton {
+                    if !buttonRect.contains(value.location),
+                       let picked = stage.sampleColor(atWindow: value.location) {
+                        onCommitColor(picked)
+                    }
+                    didLeaveButton = false
+                    armed = false
+                    stage.setPipetteDragging(false)
+                    stage.clearCursor()
+                    hover = nil
+                } else {
+                    armed.toggle()
+                    stage.clearCursor()
+                    hover = nil
+                }
             }
     }
 }
@@ -94,11 +128,13 @@ struct BonePaperColorStrip: View {
     @Binding var color: Color
     @Binding var activeSwatchBaseColor: Color
     @Binding var hover: Color?
+    @Binding var pipetteArmed: Bool
     @Binding var activeTrack: BonePaperActiveSwatchTrack?
     var itemPalette: [String]
     var drawingConfig: BonePaperDrawingConfig
     var stage: BonePaperStage
     var onPick: (Color) -> Void
+    var onPipetteCommit: (UIColor) -> Void
     var onPickTransparent: () -> Void
     var onSeekingBrightness: (Bool) -> Void
     var onFlashPreview: () -> Void
@@ -115,13 +151,9 @@ struct BonePaperColorStrip: View {
                 HStack(spacing: Self.gap) {
                     BonePaperPipetteButton(
                         stage: stage,
-                        color: $color,
                         hover: $hover,
-                        onPick: {
-                            activeTrack = nil
-                            activeSwatchBaseColor = color
-                            onPick(color)
-                        }
+                        armed: $pipetteArmed,
+                        onCommitColor: onPipetteCommit
                     )
                     colorPickerButton
                 }
@@ -197,6 +229,7 @@ struct BonePaperColorStrip: View {
 
     private var colorPickerButton: some View {
         Button {
+            pipetteArmed = false
             activeTrack = nil
             let current = UIColor(color)
             pickerInitialColor = current.cgColor.alpha == 0 ? .black : current
@@ -298,6 +331,7 @@ struct BonePaperColorStrip: View {
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .onTapGesture {
+                    pipetteArmed = false
                     activeTrack = nil
                     color = .clear
                     onPickTransparent()
@@ -340,12 +374,14 @@ struct BonePaperColorStrip: View {
                         marks: marks,
                         activeTrack: $activeTrack,
                         onSelectBase: { base in
+                            pipetteArmed = false
                             let next = Color(base)
                             activeSwatchBaseColor = next
                             color = next
                             onPick(next)
                         },
                         onBrightnessChange: { base, brightness, dragging in
+                            pipetteArmed = false
                             let baseSw = Color(base)
                             activeSwatchBaseColor = baseSw
                             let updated = BonePaperSwatchTrackOverlay.color(base: base, brightness: brightness)
@@ -356,6 +392,7 @@ struct BonePaperColorStrip: View {
                             }
                         },
                         onResetFullBrightness: { base in
+                            pipetteArmed = false
                             let baseSw = Color(base)
                             activeSwatchBaseColor = baseSw
                             let full = BonePaperSwatchTrackOverlay.color(base: base, brightness: 1.0)
@@ -365,6 +402,7 @@ struct BonePaperColorStrip: View {
                             BonePaperHexToast.showMessage("Brightness 100%")
                         },
                         onLongPress: { base in
+                            pipetteArmed = false
                             let current = UIColor(color)
                             let seed: UIColor
                             if !isTransparent, BonePaperDrawingConfig.hueKey(for: current) == BonePaperDrawingConfig.hueKey(for: base) {

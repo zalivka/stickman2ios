@@ -5,6 +5,7 @@ extension BonePaperScreen {
     func startImagePlacement(_ image: CGImage) {
         if document.filling { return }
         showingMenu = false
+        pipetteArmed = false
         activeStrokeSetting = nil
         activeSwatchTrack = nil
         previewHideWorkItem?.cancel()
@@ -22,6 +23,7 @@ extension BonePaperScreen {
     func startCanvasTransform() {
         if document.filling { return }
         showingMenu = false
+        pipetteArmed = false
         activeStrokeSetting = nil
         activeSwatchTrack = nil
         previewHideWorkItem?.cancel()
@@ -111,7 +113,20 @@ extension BonePaperScreen {
         }
     }
 
+    func commitPickedColor(_ picked: UIColor) {
+        let hex = BonePaperColorStore.hex(from: picked)
+        let next = BonePaperColorStore.color(from: hex)
+        activeSwatchTrack = nil
+        color = next
+        activeSwatchBaseColor = next
+        BonePaperColorStore.remember(hex)
+        if !tool.isFillMode && !tool.isStrokeMode {
+            tool = .pen
+        }
+    }
+
     func apply() {
+        pipetteArmed = false
         if hasImagePlacement {
             if document.filling { return }
             if stage.commitImagePlacement() {
@@ -168,6 +183,7 @@ extension BonePaperScreen {
     }
 
     func leave() {
+        pipetteArmed = false
         if leaving {
             return
         }

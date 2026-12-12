@@ -16,7 +16,10 @@ struct BonePaperCanvas: UIViewRepresentable {
     var stage: BonePaperStage
     var zoom: Binding<CGFloat>
     var fitInsets: UIEdgeInsets
+    var pipetteArmed: Bool = false
     var onCommitStroke: () -> Void
+    var onPipetteHover: ((UIColor?) -> Void)? = nil
+    var onPipetteComplete: ((UIColor?) -> Void)? = nil
     var onImagePlacementChanged: ((Bool) -> Void)? = nil
     var onCanvasTransformChanged: ((Bool) -> Void)? = nil
 
@@ -42,7 +45,10 @@ struct BonePaperCanvas: UIViewRepresentable {
         view.paper.onion = onion
         view.paper.onionColor = onionColor
         view.paper.paperColor = paper
+        view.paper.pipetteArmed = pipetteArmed
         view.paper.onCommitStroke = onCommitStroke
+        view.paper.onPipetteHover = onPipetteHover
+        view.paper.onPipetteComplete = onPipetteComplete
         view.onZoom = { zoom.wrappedValue = $0 }
         view.onImagePlacementChanged = onImagePlacementChanged
         view.onCanvasTransformChanged = onCanvasTransformChanged

@@ -11,12 +11,24 @@ final class BonePaperDrawView: UIView {
     var boneStart: CGPoint?
     var boneTip: CGPoint?
     var onion: CGImage?
-    /// Source-colour twin of `onion`. Shown only while the pipette is down.
+    /// Source-colour twin of `onion`. Shown while the pipette is armed or dragged.
     var onionColor: CGImage?
-    var pipetteActive = false
+    var pipetteArmed = false {
+        didSet {
+            if pipetteArmed == oldValue { return }
+            if !pipetteArmed {
+                isPipetteTouching = false
+            }
+            applyOnionImage()
+        }
+    }
+    private var pipetteDragging = false
+    private var isPipetteTouching = false
     /// Sheet colour drawn under the bitmap rect in place of the checker.
     var paperColor: UIColor?
     var onCommitStroke: (() -> Void)?
+    var onPipetteHover: ((UIColor?) -> Void)?
+    var onPipetteComplete: ((UIColor?) -> Void)?
 
     private let checker = UIView()
     private let paperView = UIView()
@@ -145,16 +157,16 @@ final class BonePaperDrawView: UIView {
         }
     }
 
-    func setPipetteActive(_ active: Bool) {
-        if pipetteActive == active {
+    func setPipetteDragging(_ dragging: Bool) {
+        if pipetteDragging == dragging {
             return
         }
-        pipetteActive = active
+        pipetteDragging = dragging
         applyOnionImage()
     }
 
     private var visibleOnion: CGImage? {
-        if pipetteActive, let onionColor {
+        if (pipetteArmed || pipetteDragging), let onionColor {
             return onionColor
         }
         return onion
@@ -383,6 +395,17 @@ final class BonePaperDrawView: UIView {
             stageView.syncImagePlacement()
             return
         }
+        if pipetteArmed {
+            if event?.allTouches?.count != 1 {
+                cancelPipetteTouch()
+                return
+            }
+            guard let touch = touches.first else { return }
+            isPipetteTouching = true
+            let sampled = stageView?.sampleColor(atWindow: touch.location(in: nil))
+            onPipetteHover?(sampled)
+            return
+        }
         if tool == .pan { return }
         if event?.allTouches?.count != 1 {
             abortStroke()
@@ -422,6 +445,16 @@ final class BonePaperDrawView: UIView {
                 screenToWorld: { stageView.worldPoint(fromStage: $0) }
             )
             stageView.syncImagePlacement()
+            return
+        }
+        if pipetteArmed {
+            if event?.allTouches?.count != 1 {
+                cancelPipetteTouch()
+                return
+            }
+            guard isPipetteTouching, let touch = touches.first else { return }
+            let sampled = stageView?.sampleColor(atWindow: touch.location(in: nil))
+            onPipetteHover?(sampled)
             return
         }
         if event?.allTouches?.count != 1 {
@@ -535,6 +568,14 @@ final class BonePaperDrawView: UIView {
             stageView.syncImagePlacement()
             return
         }
+        if pipetteArmed {
+            guard isPipetteTouching else { return }
+            isPipetteTouching = false
+            let picked = touches.first.flatMap { stageView?.sampleColor(atWindow: $0.location(in: nil)) }
+            stageView?.hideOffsetCursor()
+            onPipetteComplete?(picked)
+            return
+        }
         if let touch = touches.first {
             document?.recorder.touchMoved(samples(touch, event))
             if let stroke = activeStroke,
@@ -557,11 +598,24 @@ final class BonePaperDrawView: UIView {
             stageView.syncCanvasTransform()
             return
         }
+        if isPipetteTouching {
+            cancelPipetteTouch()
+            return
+        }
         abortStroke()
+    }
+
+    private func cancelPipetteTouch() {
+        isPipetteTouching = false
+        stageView?.hideOffsetCursor()
+        onPipetteHover?(nil)
     }
 
     // Second finger or pinch: discard, do not endStroke() which would keep the speck.
     func abortStroke() {
+        if isPipetteTouching {
+            cancelPipetteTouch()
+        }
         stageView?.hideOffsetCursor()
         if let stageView, let canvasTransform = stageView.canvasTransform {
             canvasTransform.onTouchesCancelled()
@@ -645,6 +699,9 @@ final class BonePaperDrawView: UIView {
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         if stageView?.canvasTransform != nil {
+            return true
+        }
+        if pipetteArmed {
             return true
         }
         if let stageView, let placement = stageView.imagePlacement {

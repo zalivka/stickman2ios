@@ -35,7 +35,18 @@ extension BonePaperScreen {
                         stage: stage,
                         zoom: $zoom,
                         fitInsets: fit,
+                        pipetteArmed: pipetteArmed,
                         onCommitStroke: recordCommittedStroke,
+                        onPipetteHover: { sampled in
+                            hoverColor = sampled.map(Color.init)
+                        },
+                        onPipetteComplete: { picked in
+                            if let picked {
+                                commitPickedColor(picked)
+                            }
+                            hoverColor = nil
+                            pipetteArmed = false
+                        },
                         onImagePlacementChanged: { placing in
                             hasImagePlacement = placing
                         },
@@ -54,6 +65,7 @@ extension BonePaperScreen {
                             topInset: topClearance,
                             bottomInset: safe.bottom,
                             onSelect: { targetState in
+                                pipetteArmed = false
                                 activeStrokeSetting = nil
                                 activeSwatchTrack = nil
                                 drawingConfig = framesSession.selectFrame(
@@ -63,6 +75,7 @@ extension BonePaperScreen {
                                 )
                             },
                             onAddEmpty: {
+                                pipetteArmed = false
                                 activeStrokeSetting = nil
                                 activeSwatchTrack = nil
                                 drawingConfig = framesSession.createEmptyFrame(
@@ -71,6 +84,7 @@ extension BonePaperScreen {
                                 )
                             },
                             onCopy: { sourceState in
+                                pipetteArmed = false
                                 activeStrokeSetting = nil
                                 activeSwatchTrack = nil
                                 drawingConfig = framesSession.copyFrame(
@@ -80,6 +94,7 @@ extension BonePaperScreen {
                                 )
                             },
                             onDelete: { targetState in
+                                pipetteArmed = false
                                 activeStrokeSetting = nil
                                 activeSwatchTrack = nil
                                 drawingConfig = framesSession.deleteFrame(
@@ -89,6 +104,7 @@ extension BonePaperScreen {
                                 )
                             },
                             onMove: { fromIndex, toIndex in
+                                pipetteArmed = false
                                 activeStrokeSetting = nil
                                 activeSwatchTrack = nil
                                 framesSession.moveFrame(
@@ -132,6 +148,7 @@ extension BonePaperScreen {
                             color: $color,
                             activeSwatchBaseColor: $activeSwatchBaseColor,
                             hover: $hoverColor,
+                            pipetteArmed: $pipetteArmed,
                             activeTrack: $activeSwatchTrack,
                             itemPalette: drawingConfig.palette,
                             drawingConfig: drawingConfig,
@@ -140,6 +157,9 @@ extension BonePaperScreen {
                                 if !tool.isFillMode && !tool.isStrokeMode {
                                     tool = .pen
                                 }
+                            },
+                            onPipetteCommit: { picked in
+                                commitPickedColor(picked)
                             },
                             onPickTransparent: {
                                 fillMode = .bucket
@@ -247,6 +267,7 @@ extension BonePaperScreen {
                         eraserMarks: drawingConfig.eraserSizes,
                         showingMenu: showingMenu,
                         onToggleMenu: {
+                            pipetteArmed = false
                             activeStrokeSetting = nil
                             activeSwatchTrack = nil
                             if !showingMenu {
@@ -266,6 +287,7 @@ extension BonePaperScreen {
                         },
                         canUndo: document.canUndo,
                         onUndo: {
+                            pipetteArmed = false
                             document.undo()
                             if supportsFramesStrip {
                                 framesSession.refreshActiveThumbnail(from: document.preview)
@@ -273,12 +295,16 @@ extension BonePaperScreen {
                         },
                         canRedo: document.canRedo,
                         onRedo: {
+                            pipetteArmed = false
                             document.redo()
                             if supportsFramesStrip {
                                 framesSession.refreshActiveThumbnail(from: document.preview)
                             }
                         },
                         color: color,
+                        onToolInteraction: {
+                            pipetteArmed = false
+                        },
                         onSeeking: { dragging in
                             if dragging {
                                 activeSwatchTrack = nil
@@ -399,11 +425,22 @@ extension BonePaperScreen {
         .onChange(of: activeStrokeSetting) { _, next in
             if next != nil {
                 activeSwatchTrack = nil
+                pipetteArmed = false
             }
         }
         .onChange(of: activeSwatchTrack) { _, next in
             if next != nil {
                 activeStrokeSetting = nil
+                pipetteArmed = false
+            }
+        }
+        .onChange(of: pipetteArmed) { _, next in
+            if next {
+                activeStrokeSetting = nil
+                activeSwatchTrack = nil
+            } else {
+                hoverColor = nil
+                stage.clearCursor()
             }
         }
         .sheet(isPresented: $showingImagePicker) {
