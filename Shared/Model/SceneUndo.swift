@@ -52,19 +52,30 @@ final class SceneUndo: ObservableObject {
     }
 
     @Published private(set) var stack: [Entry] = []
-    private var rangeBaseline = false
 
     var canUndo: Bool { !stack.isEmpty }
 
     func commitSelection(from scene: StickmanScene, indices: [Int]) throws {
-        if rangeBaseline {
-            return
+        guard !indices.isEmpty else {
+            throw SceneLoadError(message: "SceneUndo selection empty")
         }
-        if indices.count > 1 {
-            rangeBaseline = true
+        // Endpoint edits can regenerate frames outside the selection, across multiple channels.
+        let targets = Set(indices)
+        var affected = targets
+        for span in scene.unitTweens.ranges {
+            let frames = span.fromFrame...span.toFrame
+            if !targets.isDisjoint(with: frames) {
+                affected.formUnion(frames)
+            }
+        }
+        let frames = try affected.sorted().map { index in
+            guard scene.frames.indices.contains(index) else {
+                throw SceneLoadError(message: "SceneUndo selection \(index) out of \(scene.frames.count)")
+            }
+            return scene.frames[index]
         }
         push(.selection(
-            frames: try Self.cloneFrames(scene, indices: indices),
+            frames: frames,
             tweens: scene.unitTweens,
             cameraTweens: scene.cameraTweens,
             backgroundTweens: scene.backgroundTweens,
@@ -72,15 +83,10 @@ final class SceneUndo: ObservableObject {
         ))
     }
 
-    func clearRangeBaseline() {
-        rangeBaseline = false
-    }
-
     /// Discards all undo history. Used when the whole scene is replaced
     /// (debug tutorial relaunch): old entries reference dead frame ids.
     func clear() {
         stack.removeAll()
-        rangeBaseline = false
     }
 
     func commitFramesInserted(
@@ -162,7 +168,6 @@ final class SceneUndo: ObservableObject {
         }
         switch entry {
         case .selection(let frames, let tweens, let cameraTweens, let backgroundTweens, let audio):
-            rangeBaseline = false
             for src in frames {
                 guard let index = scene.frames.firstIndex(where: { $0.id == src.id }) else {
                     throw SceneLoadError(message: "SceneUndo missing frame id \(src.id)")
@@ -243,17 +248,4 @@ final class SceneUndo: ObservableObject {
         }
     }
 
-    private static func cloneFrames(_ scene: StickmanScene, indices: [Int]) throws -> [StickmanFrame] {
-        if indices.isEmpty {
-            assertionFailure("SceneUndo selection empty")
-            return []
-        }
-        return indices.compactMap { index in
-            if index < 0 || index >= scene.frames.count {
-                assertionFailure("SceneUndo selection \(index) out of \(scene.frames.count)")
-                return nil
-            }
-            return scene.frames[index]
-        }
-    }
 }

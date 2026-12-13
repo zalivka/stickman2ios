@@ -6,7 +6,6 @@ struct DualNavigationChrome: View {
     @Binding var currentIndex: Int
     @Binding var range: ClosedRange<Int>
     @Binding var mode: DualNavigation.Mode
-    var onLeaveRange: (() -> Void)? = nil
     /// The editor saves the state reached by Next/Previous, not just the frame cursor.
     var onFrameChanged: (() -> Void)? = nil
     /// Android `MainEditor.onNextFramePressed` when `isEnd()` — clone the last frame.
@@ -111,7 +110,6 @@ struct DualNavigationChrome: View {
 
     private func enterFrames() {
         mode = .frames
-        onLeaveRange?()
     }
 
     private func navButton(idle: CGImage, pressed: CGImage, tap: @escaping () -> Void, longPress: @escaping () -> Void) -> some View {

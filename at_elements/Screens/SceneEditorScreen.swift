@@ -390,9 +390,6 @@ struct SceneEditorScreen: View {
                     currentIndex: currentIndexBinding,
                     range: $range,
                     mode: $mode,
-                    onLeaveRange: {
-                        undo.clearRangeBaseline()
-                    },
                     onFrameChanged: {
                         autosaveCheckpoint()
                     },
@@ -407,9 +404,6 @@ struct SceneEditorScreen: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showingMenu)
-        .onChange(of: range) { _, _ in
-            undo.clearRangeBaseline()
-        }
         .onChange(of: selectedUnitName) { _, next in
             if next == nil {
                 showingUnitEffects = false
@@ -1802,12 +1796,6 @@ struct SceneEditorScreen: View {
     private func prepareSelectionUndo() {
         do {
             scaleStartByFrame.removeAll()
-            if let name = selectedUnitName,
-               let span = scene.unitTweens.findContaining(unitName: name, frameIndex: scene.currentIndex)
-            {
-                try undo.commitSelection(from: scene, indices: Array(span.fromFrame...span.toFrame))
-                return
-            }
             try undo.commitSelection(from: scene, indices: rearrangeFrames)
         } catch {
             bail(error)
@@ -2263,26 +2251,10 @@ struct SceneEditorScreen: View {
                 item: item,
                 into: &scene,
                 assets: assets,
-                frameIndices: insertFrames
+                frameIndices: rearrangeFrames
             )
         } catch {
             showToast(ItemLoadError.text(error))
-        }
-    }
-
-    private var insertFrames: [Int] {
-        let last = scene.frames.count - 1
-        guard last >= 0 else {
-            assertionFailure("SceneEditorScreen insertFrames empty scene")
-            return []
-        }
-        switch mode {
-        case .range:
-            let low = min(max(range.lowerBound, 0), last)
-            let high = min(max(range.upperBound, 0), last)
-            return Array(min(low, high)...max(low, high))
-        case .frames:
-            return [min(max(scene.currentIndex, 0), last)]
         }
     }
 
