@@ -35,6 +35,21 @@ Reusable spec for the **Point attributes** sheet (`EditPointDialog`). Match this
 - No Cancel+Apply pair of equal-width bars.
 - No system List/InsetGrouped.
 - Title is not centered between the buttons — it sits next to Back.
-- Destructive/secondary actions stay as cards in the scroll, not in the top bar.
+- Destructive/secondary actions stay in the scroll, not in the top bar.
+- No crown, seal, or trophy icon. Pro is the words `Unlock PRO` or `Unlocked`.
+- No middle dot or em dash joining a caption under the title. Two facts are two labels with a gap.
+- No decorative color disc. A disc is the option color (Attach) or the live swatch (skeleton color).
 
-Range setup is the opposite pattern (centered title, Cancel left / Apply right as rectangular blocks). Point attributes is the one with Back circle + lime capsule + orange rule + selectable cards.
+Range setup is the opposite pattern (centered title, Cancel left / Apply right as rectangular blocks). Point attributes and Settings share the Back circle, lime capsule, and orange rule. Selectable cards are for a single-select, where the disc is the choice and the stripe is the selection. A list of independent settings does not use those cards.
+
+## Settings list
+
+`AppSettingsSheet`. Same chrome as Point attributes. The body is one group per section.
+
+- Title is `Settings`. Version (`1.0 (5)`) and `DEBUG` / `RELEASE` sit at the bottom of the scroll, 12 semibold at 55% white, 16pt apart.
+- Section labels stay: 12 bold, `#828282`, uppercase (`EDITOR`, `DEBUG`). 8pt under the label, 24pt between sections.
+- One group: 10pt continuous rounded rect, fill white 5%, clipped. Rows inside it. A 1pt white 18% rule under each row except the last, inset to the label.
+- One line per row: label 16 semibold white. A second line only when the row destroys something (`Discards the current scene`).
+- The trailing control is the action: a switch tinted `#99C93C`, `chevron.right`, or `arrow.up.right`. Skeleton color shows the swatch and the hex on that line. `Reset` is plain 13 semibold text, only while the color is not the default.
+- A nested scope (outro, slot limits, reset purchase under Monetization) indents 16pt. It is not another card.
+- No per-row fill change when a switch is on.

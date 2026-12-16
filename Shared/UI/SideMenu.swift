@@ -71,20 +71,14 @@ struct SideMenu: View {
         Button {
             onPick(.unlockPro)
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(SkeletonChrome.bonesAccent)
-                    .frame(width: 22)
-                Text("Unlock PRO")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.white)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            Text("Unlock PRO")
+                .font(.system(size: 15))
+                .foregroundStyle(Color(white: 0.85))
+                .padding(.leading, 46) // 14 row inset + 22 icon + 10 gap
+                .padding(.trailing, 14)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("menu_\(SideMenuAction.unlockPro.rawValue)")

@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// App settings. Chrome matches `EditPointDialog` (`doc/good_dialog.md`).
+/// Settings sheet. Top bar matches `EditPointDialog` (`doc/good_dialog.md`).
+/// Each section is one group of hairline rows.
 struct AppSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showOnionSkeleton: Bool
@@ -17,8 +18,8 @@ struct AppSettingsSheet: View {
     @State private var exportOutroLogo: Bool
     @State private var limitProjectSlots: Bool
     #endif
-    /// When set, a DEBUG-only Tutorial button discards the current scene and
-    /// replays the intro. Nil (e.g. item editor) hides the button entirely.
+    /// When set, a DEBUG-only Tutorial row discards the current scene and
+    /// replays the intro. Nil (e.g. item editor) hides the row entirely.
     let onTutorial: (() -> Void)?
 
     init(onTutorial: (() -> Void)? = nil) {
@@ -70,23 +71,25 @@ struct AppSettingsSheet: View {
         }) {
             PaywallSheet(source: "settings")
         }
+        .sheet(isPresented: $showingSkeletonColorPicker) {
+            FlexColorPickerSheet(initial: AppSettings.uiColor(fromRGB: skeletonColorRGB)) { picked in
+                if let rgb = AppSettings.rgb(from: picked) {
+                    skeletonColorRGB = rgb
+                }
+                showingSkeletonColorPicker = false
+            }
+        }
     }
 
     private var topPanel: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 backButton
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("App settings")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text(Self.buildCaption)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.55))
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Text("Settings")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 applyButton
             }
             .padding(.horizontal, 12)
@@ -115,15 +118,7 @@ struct AppSettingsSheet: View {
 
     private var applyButton: some View {
         Button {
-            AppSettings.showOnionSkeleton = showOnionSkeleton
-            AppSettings.skeletonColorRGB = skeletonColorRGB
-            #if DEBUG
-            AppSettings.ignoreBmSample = ignoreBmSample
-            AppSettings.monetizationEnabled = monetizationEnabled
-            AppSettings.exportOutroLogo = exportOutroLogo
-            AppSettings.limitProjectSlots = limitProjectSlots
-            Analytics.refreshSuperProperties()
-            #endif
+            commit()
             dismiss()
         } label: {
             Text("Apply")
@@ -138,36 +133,30 @@ struct AppSettingsSheet: View {
         .accessibilityLabel("Apply")
     }
 
+    private func commit() {
+        AppSettings.showOnionSkeleton = showOnionSkeleton
+        AppSettings.skeletonColorRGB = skeletonColorRGB
+        #if DEBUG
+        AppSettings.ignoreBmSample = ignoreBmSample
+        AppSettings.monetizationEnabled = monetizationEnabled
+        AppSettings.exportOutroLogo = exportOutroLogo
+        AppSettings.limitProjectSlots = limitProjectSlots
+        Analytics.refreshSuperProperties()
+        #endif
+    }
+
     private var formBody: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                #if DEBUG
-                Text("Debug")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(SkeletonChrome.toolLabel)
-                    .textCase(.uppercase)
-                ignoreBmSampleCard
-                monetizationEnabledCard
-                if monetizationEnabled {
-                    exportOutroLogoCard
-                    limitProjectSlotsCard
-                    resetPurchaseCard
+            VStack(alignment: .leading, spacing: 24) {
+                section("Editor") {
+                    editorGroup
                 }
-                if onTutorial != nil {
-                    tutorialCard
+                #if DEBUG
+                section("Debug") {
+                    debugGroup
                 }
                 #endif
-                Text("Editor")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(SkeletonChrome.toolLabel)
-                    .textCase(.uppercase)
-                if AppSettings.monetizationEnabled {
-                    proUnlockCard
-                }
-                onionSkeletonCard
-                skeletonColorCard
-                importCard
-                privacyCard
+                versionFooter
             }
             .padding(.horizontal, 16)
             .padding(.top, 18)
@@ -175,132 +164,294 @@ struct AppSettingsSheet: View {
         }
     }
 
-    private var onionSkeletonCard: some View {
-        Button {
-            showOnionSkeleton.toggle()
-        } label: {
-            HStack(alignment: .center, spacing: 12) {
-                Circle()
-                    .fill(Color(red: 0xCC / 255, green: 0xCC / 255, blue: 0xCC / 255))
-                    .frame(width: 18, height: 18)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Onion skeleton")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Text("Show gray skeleton of previous frame")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.white.opacity(0.55))
-                }
-                Spacer(minLength: 8)
-                Image(systemName: showOnionSkeleton ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(.white)
-            }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(showOnionSkeleton ? Color.white.opacity(0.12) : Color.white.opacity(0.05))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(SkeletonChrome.toolLabel)
+                .textCase(.uppercase)
+            content()
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.white.opacity(0.05))
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Onion skeleton")
-        .accessibilityAddTraits(showOnionSkeleton ? [.isSelected] : [])
     }
 
-    private var skeletonColorCard: some View {
-        let isCustom = skeletonColorRGB != AppSettings.defaultSkeletonColorRGB
-        return HStack(alignment: .center, spacing: 12) {
-            Button {
-                showingSkeletonColorPicker = true
-            } label: {
-                HStack(alignment: .center, spacing: 12) {
-                    Circle()
-                        .fill(AppSettings.color(fromRGB: skeletonColorRGB))
-                        .frame(width: 18, height: 18)
-                        .overlay(
-                            Circle()
-                                .stroke(Color.white.opacity(0.25), lineWidth: 1)
-                        )
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Color of skeletons")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.white)
-                        Text(AppSettings.hexString(fromRGB: skeletonColorRGB))
-                            .font(.system(size: 13).monospaced())
-                            .foregroundStyle(Color.white.opacity(0.55))
-                    }
-                    Spacer(minLength: 8)
+    private var editorGroup: some View {
+        VStack(spacing: 0) {
+            if AppSettings.monetizationEnabled {
+                proRow(divider: true)
+            }
+            switchRow("Onion skeleton", isOn: $showOnionSkeleton, divider: true)
+            skeletonColorRow(divider: true)
+            linkRow(
+                "Import",
+                systemImage: "chevron.right",
+                accessibilityLabel: "Import .ats, .ati, or .atp",
+                divider: true
+            ) {
+                showingFileImporter = true
+            }
+            linkRow(
+                "Privacy Policy",
+                systemImage: "arrow.up.right",
+                accessibilityLabel: "Privacy Policy",
+                divider: false
+            ) {
+                UIApplication.shared.open(AppSettings.privacyPolicyURL)
+            }
+        }
+    }
+
+    #if DEBUG
+    private var debugGroup: some View {
+        let showTutorial = onTutorial != nil
+        return VStack(spacing: 0) {
+            switchRow("Ignore bm sample", isOn: $ignoreBmSample, divider: true)
+            switchRow(
+                "Monetization",
+                isOn: $monetizationEnabled,
+                divider: monetizationEnabled || showTutorial
+            )
+            if monetizationEnabled {
+                switchRow("Outro logo", isOn: $exportOutroLogo, indent: 16, divider: true)
+                switchRow(
+                    "Slot limits",
+                    detail: "\(AppSettings.defaultMaxProjectSlots) scenes, \(AppSettings.defaultMaxCustomItems) items",
+                    isOn: $limitProjectSlots,
+                    indent: 16,
+                    divider: true
+                )
+                linkRow(
+                    "Reset purchase",
+                    systemImage: "chevron.right",
+                    accessibilityLabel: "Reset purchase",
+                    indent: 16,
+                    divider: showTutorial
+                ) {
+                    Purchases.shared.debugResetPurchase()
+                    exportOutroLogo = AppSettings.exportOutroLogo
+                    limitProjectSlots = AppSettings.limitProjectSlots
+                    toast = "App purchase state reset"
                 }
-                .contentShape(Rectangle())
+            }
+            if showTutorial {
+                tutorialRow
+            }
+        }
+    }
+
+    private var tutorialRow: some View {
+        row(divider: false) {
+            Button {
+                commit()
+                onTutorial?()
+                dismiss()
+            } label: {
+                inset {
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Replay tutorial")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.white)
+                            Text("Discards the current scene")
+                                .font(.system(size: 13))
+                                .foregroundStyle(Color.white.opacity(0.55))
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.7))
+                    }
+                }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Color of skeletons")
+            .accessibilityLabel("Replay tutorial. Discards the current scene")
+        }
+    }
+    #endif
 
-            if isCustom {
-                Button {
-                    skeletonColorRGB = AppSettings.defaultSkeletonColorRGB
-                } label: {
-                    Text("Reset")
-                        .font(.system(size: 13, weight: .semibold))
+    private func proRow(divider: Bool) -> some View {
+        let isPro = AppSettings.isPro
+        return row(divider: divider) {
+            proButton(isPro: isPro)
+        }
+    }
+
+    private func proButton(isPro: Bool) -> some View {
+        let button = Button {
+            showingPaywall = true
+        } label: {
+            inset {
+                HStack(spacing: 12) {
+                    Text("Pro")
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Color.white.opacity(0.12))
-                        .clipShape(Capsule())
+                    Spacer(minLength: 8)
+                    Text(isPro ? "Unlocked" : "Restore")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(isPro ? SkeletonChrome.boneNew : .white)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Reset skeleton color")
             }
         }
-        .padding(.vertical, 14)
-        .padding(.horizontal, 16)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isCustom ? Color.white.opacity(0.12) : Color.white.opacity(0.05))
-        )
-        .sheet(isPresented: $showingSkeletonColorPicker) {
-            FlexColorPickerSheet(initial: AppSettings.uiColor(fromRGB: skeletonColorRGB)) { picked in
-                if let rgb = AppSettings.rgb(from: picked) {
-                    skeletonColorRGB = rgb
+        .buttonStyle(.plain)
+        .accessibilityLabel(isPro ? "Pro unlocked" : "Pro, restore purchases")
+        #if DEBUG
+        return button
+        #else
+        return button.disabled(isPro)
+        #endif
+    }
+
+    private func skeletonColorRow(divider: Bool) -> some View {
+        let isCustom = skeletonColorRGB != AppSettings.defaultSkeletonColorRGB
+        let hex = AppSettings.hexString(fromRGB: skeletonColorRGB)
+        return row(divider: divider) {
+            HStack(spacing: 0) {
+                Button {
+                    showingSkeletonColorPicker = true
+                } label: {
+                    inset(trailing: isCustom ? 8 : 16) {
+                        HStack(spacing: 8) {
+                            Text("Skeleton color")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Spacer(minLength: 8)
+                            Circle()
+                                .fill(AppSettings.color(fromRGB: skeletonColorRGB))
+                                .frame(width: 18, height: 18)
+                                .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
+                            Text(hex)
+                                .font(.system(size: 13).monospaced())
+                                .foregroundStyle(Color.white.opacity(0.55))
+                                .lineLimit(1)
+                        }
+                    }
                 }
-                showingSkeletonColorPicker = false
+                .buttonStyle(.plain)
+                .accessibilityLabel("Skeleton color, \(hex)")
+
+                if isCustom {
+                    Button {
+                        skeletonColorRGB = AppSettings.defaultSkeletonColorRGB
+                    } label: {
+                        Text("Reset")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.trailing, 16)
+                            .padding(.vertical, 10)
+                            .frame(minHeight: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Reset skeleton color")
+                }
             }
         }
     }
 
-    private var importCard: some View {
-        Button {
-            showingFileImporter = true
-        } label: {
-            HStack(alignment: .center, spacing: 12) {
-                Circle()
-                    .fill(SkeletonChrome.drawAccent)
-                    .frame(width: 18, height: 18)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Import file")
+    private func switchRow(
+        _ title: String,
+        detail: String? = nil,
+        isOn: Binding<Bool>,
+        indent: CGFloat = 0,
+        divider: Bool
+    ) -> some View {
+        row(indent: indent, divider: divider) {
+            Toggle(isOn: isOn) {
+                HStack(spacing: 8) {
+                    Text(title)
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text("Import a scene (.ats), item (.ati), or pack (.atp)")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.white.opacity(0.55))
+                        .lineLimit(1)
+                    if let detail {
+                        Spacer(minLength: 8)
+                        Text(detail)
+                            .font(.system(size: 13))
+                            .foregroundStyle(Color.white.opacity(0.55))
+                            .lineLimit(1)
+                            .layoutPriority(-1)
+                    }
                 }
-                Spacer(minLength: 8)
-                Image(systemName: "folder")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
+                .padding(.leading, 16 + indent)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .toggleStyle(.switch)
+            .tint(SkeletonChrome.boneNew)
+            .padding(.trailing, 16)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Import file")
+    }
+
+    private func linkRow(
+        _ title: String,
+        systemImage: String,
+        accessibilityLabel: String,
+        indent: CGFloat = 0,
+        divider: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        row(indent: indent, divider: divider) {
+            Button(action: action) {
+                inset(indent: indent) {
+                    HStack(spacing: 12) {
+                        Text(title)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Image(systemName: systemImage)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.7))
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(accessibilityLabel)
+        }
+    }
+
+    private func inset<Content: View>(
+        indent: CGFloat = 0,
+        trailing: CGFloat = 16,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .padding(.leading, 16 + indent)
+            .padding(.trailing, trailing)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .contentShape(Rectangle())
+    }
+
+    private func row<Content: View>(
+        indent: CGFloat = 0,
+        divider: Bool,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .overlay(alignment: .bottom) {
+                if divider {
+                    Rectangle()
+                        .fill(Color.white.opacity(0.18))
+                        .frame(height: 1)
+                        .padding(.leading, 16 + indent)
+                }
+            }
+    }
+
+    private var versionFooter: some View {
+        HStack(spacing: 16) {
+            Text(Self.versionCaption)
+            Text(Self.modeCaption)
+        }
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(Color.white.opacity(0.55))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func handleFileImport(_ result: Result<[URL], Error>) {
@@ -340,304 +491,22 @@ struct AppSettingsSheet: View {
         return types
     }
 
-    private var privacyCard: some View {
-        Button {
-            UIApplication.shared.open(AppSettings.privacyPolicyURL)
-        } label: {
-            HStack(alignment: .center, spacing: 12) {
-                Circle()
-                    .fill(Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255))
-                    .frame(width: 18, height: 18)
-                Text("Privacy Policy")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
-                Spacer(minLength: 8)
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Privacy Policy")
-    }
-
-    private var proUnlockCard: some View {
-        let isPro = AppSettings.isPro
-        let cardContent = HStack(alignment: .center, spacing: 12) {
-            Circle()
-                .fill(SkeletonChrome.boneNew)
-                .frame(width: 18, height: 18)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(isPro ? "Drawing Cartoons PRO — Unlocked" : "Unlock Pro / Restore Purchases")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
-                Text(isPro ? "Full version active on this device" : "Remove watermark & unlock unlimited projects, items, and exports")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.white.opacity(0.55))
-            }
-            Spacer(minLength: 8)
-            Image(systemName: isPro ? "checkmark.seal.fill" : "crown.fill")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(isPro ? SkeletonChrome.boneNew : .white)
-        }
-        .padding(.vertical, 14)
-        .padding(.horizontal, 16)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(0.05))
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-        return Button {
-            showingPaywall = true
-        } label: {
-            cardContent
-        }
-        .buttonStyle(.plain)
-        #if !DEBUG
-        .disabled(isPro)
-        #endif
-        .accessibilityLabel(isPro ? "Drawing Cartoons PRO Unlocked" : "Unlock Pro or Restore Purchases")
-    }
-
-    #if DEBUG
-    private var ignoreBmSampleCard: some View {
-        Button {
-            ignoreBmSample.toggle()
-        } label: {
-            HStack(alignment: .center, spacing: 12) {
-                Circle()
-                    .fill(Color.orange)
-                    .frame(width: 18, height: 18)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Ignore bm sample")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Text("Draw the main picture and skip the 2× sidecar, like an old app")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.white.opacity(0.55))
-                }
-                Spacer(minLength: 8)
-                Image(systemName: ignoreBmSample ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(.white)
-            }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(ignoreBmSample ? Color.white.opacity(0.12) : Color.white.opacity(0.05))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Ignore bm sample")
-        .accessibilityAddTraits(ignoreBmSample ? [.isSelected] : [])
-    }
-
-    private var monetizationEnabledCard: some View {
-        Button {
-            monetizationEnabled.toggle()
-        } label: {
-            HStack(alignment: .center, spacing: 12) {
-                Circle()
-                    .fill(Color.orange)
-                    .frame(width: 18, height: 18)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Monetization & limits")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Text("Turn off to make the app completely free with no restrictions")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.white.opacity(0.55))
-                }
-                Spacer(minLength: 8)
-                Image(systemName: monetizationEnabled ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(.white)
-            }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(monetizationEnabled ? Color.white.opacity(0.12) : Color.white.opacity(0.05))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Monetization & limits")
-        .accessibilityAddTraits(monetizationEnabled ? [.isSelected] : [])
-    }
-
-    private var exportOutroLogoCard: some View {
-        Button {
-            exportOutroLogo.toggle()
-        } label: {
-            HStack(alignment: .center, spacing: 12) {
-                Circle()
-                    .fill(Color.orange)
-                    .frame(width: 18, height: 18)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Export outro logo")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Text("Append \(AppSettings.defaultExportOutroSeconds)s logo slate to the end of exported videos")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.white.opacity(0.55))
-                }
-                Spacer(minLength: 8)
-                Image(systemName: exportOutroLogo ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(.white)
-            }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(exportOutroLogo ? Color.white.opacity(0.12) : Color.white.opacity(0.05))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Export outro logo")
-        .accessibilityAddTraits(exportOutroLogo ? [.isSelected] : [])
-    }
-
-    private var limitProjectSlotsCard: some View {
-        Button {
-            limitProjectSlots.toggle()
-        } label: {
-            HStack(alignment: .center, spacing: 12) {
-                Circle()
-                    .fill(Color.orange)
-                    .frame(width: 18, height: 18)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Limit slots")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Text("Cap saved scenes (\(AppSettings.defaultMaxProjectSlots)) and custom items (\(AppSettings.defaultMaxCustomItems))")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.white.opacity(0.55))
-                }
-                Spacer(minLength: 8)
-                Image(systemName: limitProjectSlots ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(.white)
-            }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(limitProjectSlots ? Color.white.opacity(0.12) : Color.white.opacity(0.05))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Limit project slots")
-        .accessibilityAddTraits(limitProjectSlots ? [.isSelected] : [])
-    }
-
-    private var resetPurchaseCard: some View {
-        Button {
-            Purchases.shared.debugResetPurchase()
-            exportOutroLogo = AppSettings.exportOutroLogo
-            limitProjectSlots = AppSettings.limitProjectSlots
-            toast = "App purchase state reset"
-        } label: {
-            HStack(alignment: .center, spacing: 12) {
-                Circle()
-                    .fill(Color.orange)
-                    .frame(width: 18, height: 18)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Reset purchase")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Text("Clear Pro unlock for testing; keeps StoreKit's local test transaction")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.white.opacity(0.55))
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "arrow.counterclockwise")
-                    .font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(.white)
-            }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Reset purchase")
-    }
-
-    /// DEBUG only: discards the current scene and replays the intro tutorial.
-    /// Visible only when the presenter supplies `onTutorial` (scene editor).
-    private var tutorialCard: some View {
-        Button {
-            AppSettings.showOnionSkeleton = showOnionSkeleton
-            AppSettings.skeletonColorRGB = skeletonColorRGB
-            AppSettings.ignoreBmSample = ignoreBmSample
-            AppSettings.monetizationEnabled = monetizationEnabled
-            AppSettings.exportOutroLogo = exportOutroLogo
-            AppSettings.limitProjectSlots = limitProjectSlots
-            Analytics.refreshSuperProperties()
-            onTutorial?()
-            dismiss()
-        } label: {
-            HStack(alignment: .center, spacing: 12) {
-                Circle()
-                    .fill(Color.orange)
-                    .frame(width: 18, height: 18)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Tutorial")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Text("Discard current scene and replay the intro")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.white.opacity(0.55))
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "play.circle")
-                    .font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(.white)
-            }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Tutorial")
-    }
-    #endif
-
-    /// `1.0 (5) · DEBUG`. Missing plist versions are a broken install.
-    private static let buildCaption: String = {
+    /// `1.0 (5)`. Missing plist versions are a broken install.
+    private static let versionCaption: String = {
         guard let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
               !name.isEmpty
         else {
             fatalError("AppSettingsSheet missing CFBundleShortVersionString")
         }
-        let code = XMLWrite.versionCode()
+        return "\(name) (\(XMLWrite.versionCode()))"
+    }()
+
+    private static let modeCaption: String = {
         #if DEBUG
-        let mode = "DEBUG"
+        "DEBUG"
         #else
-        let mode = "RELEASE"
+        "RELEASE"
         #endif
-        return "\(name) (\(code)) · \(mode)"
     }()
 
     private static let applyGreen = Color(red: 0x99 / 255, green: 0xc9 / 255, blue: 0x3c / 255)

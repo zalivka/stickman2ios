@@ -108,15 +108,10 @@ struct LandingScreen: View {
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
-            HStack(spacing: 3) {
-                Text(Self.versionName)
-                if pro {
-                    Image(systemName: "crown.fill")
-                }
-            }
-            .font(.system(size: 11))
-            .foregroundStyle(.white.opacity(0.45))
-            .lineLimit(1)
+            Text(Self.versionName)
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.45))
+                .lineLimit(1)
             if monetizationEnabled && !pro {
                 unlockProButton.padding(.leading, 4)
             }
@@ -141,18 +136,13 @@ struct LandingScreen: View {
             Analytics.event("landing_unlock_pro_clicked")
             openPaywall = true
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(SkeletonChrome.bonesAccent)
-                Text("Unlock PRO")
-                    .font(.system(size: 11.5, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 26)
-            .background(Color.white.opacity(0.14), in: Capsule())
-            .overlay(Capsule().stroke(Self.proBorder, lineWidth: 1))
+            Text("Unlock PRO")
+                .font(.system(size: 11.5, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+                .background(Color.white.opacity(0.14), in: Capsule())
+                .overlay(Capsule().stroke(Self.proBorder, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("landing_unlock_pro")
