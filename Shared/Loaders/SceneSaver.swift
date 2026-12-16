@@ -37,7 +37,7 @@ enum SceneSaver {
         backgrounds: BackgroundAssets,
         name rawName: String,
         directory: URL? = nil
-    ) throws -> String {
+    ) async throws -> String {
         if !isGoodFileName(rawName) {
             throw SceneLoadError(message: "SceneSaver illegal name '\(rawName)'")
         }
@@ -60,10 +60,8 @@ enum SceneSaver {
                     continue
                 }
                 seenItems.insert(key)
-                // A unit whose archive never loaded cannot be embedded; the scene still saves.
-                guard let stored = assets.archive(for: key) else {
-                    print("SceneSaver skipping unit '\(key)': no archive")
-                    continue
+                guard assets.hasArchive(for: key), let stored = assets.archive(for: key) else {
+                    throw SceneLoadError(message: "Missing item archive '\(key)'")
                 }
                 files.append((name: stored.entryName, data: stored.zip))
             }
@@ -78,10 +76,10 @@ enum SceneSaver {
             }
             seenBgs.insert(bgName)
             let own = SceneLoader.ownName(bgName)
-            // A background that never installed is skipped; frames referencing it draw the fill.
-            if let archive = backgrounds.archive(for: bgName) {
-                files.append((name: "_bgs/\(own).zip", data: archive))
+            guard let archive = backgrounds.archive(for: bgName) else {
+                throw SceneLoadError(message: "Missing background archive '\(bgName)'")
             }
+            files.append((name: "_bgs/\(own).zip", data: archive))
         }
         if !scene.unitAnimations.isEmpty {
             files.append((name: "animations_v2.txt", data: try encodeAnimations(scene.unitAnimations)))
@@ -99,15 +97,11 @@ enum SceneSaver {
         for font in StickmanFonts.customFontsUsed(in: scene) {
             files.append((name: "fonts/\(font.file)", data: font.data))
         }
-        let zip = try ZipStore.archive(files)
         let dir = directory ?? savedDirectory()
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("\(name).\(Self.ext)")
-        let fm = FileManager.default
-        if fm.fileExists(atPath: url.path) {
-            try fm.removeItem(at: url)
-        }
-        try zip.write(to: url, options: .atomic)
+        try await Task.detached(priority: .userInitiated) { [files] in
+            try VerifiedArchive.scene.save(files, to: url)
+        }.value
         return name
     }
 

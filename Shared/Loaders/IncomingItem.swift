@@ -48,23 +48,11 @@ enum IncomingItem {
         if AppSettings.limitProjectSlots && !CustomItems.canSave(name: name) {
             throw Failure.slotLimitReached(AppSettings.defaultMaxCustomItems)
         }
-        let dir = CustomItems.directory()
-        let fm = FileManager.default
+        let dest = CustomItems.file(systemName: name)
         do {
-            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        } catch {
-            throw Failure.writeFailed(error)
-        }
-        let dest = dir.appendingPathComponent("\(name).\(CustomItems.ext)")
-        if fm.fileExists(atPath: dest.path) {
-            do {
-                try fm.removeItem(at: dest)
-            } catch {
-                throw Failure.writeFailed(error)
-            }
-        }
-        do {
-            try zip.write(to: dest, options: .atomic)
+            try await Task.detached(priority: .userInitiated) {
+                try VerifiedArchive.item.install(zip, to: dest)
+            }.value
         } catch {
             throw Failure.writeFailed(error)
         }

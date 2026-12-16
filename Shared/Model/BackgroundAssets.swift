@@ -78,11 +78,7 @@ final class BackgroundAssets {
 
     /// Nil when the scene referenced a background that never installed; the frame draws the fill.
     func archive(for name: String) -> Data? {
-        guard let zip = archives[name] else {
-            assertionFailure("BackgroundAssets missing archive for '\(name)'")
-            return nil
-        }
-        return zip
+        archives[name]
     }
 
     static func tryDecode(_ data: Data) -> CGImage? {

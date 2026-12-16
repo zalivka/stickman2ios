@@ -26,7 +26,7 @@ enum IncomingScene {
         }
     }
 
-    static func importURL(_ url: URL) throws {
+    static func importURL(_ url: URL) async throws {
         let accessed = url.startAccessingSecurityScopedResource()
         defer {
             if accessed {
@@ -49,26 +49,17 @@ enum IncomingScene {
             throw Failure.notAScene
         }
         let name = SceneSaver.incomingName(from: zip)
+        guard SceneSaver.isGoodFileName(name) else {
+            throw SceneLoadError(message: "Illegal scene name '\(name)'")
+        }
         if AppSettings.limitProjectSlots && !SavedScenes.canSave(name: name) {
             throw Failure.slotLimitReached(AppSettings.defaultMaxProjectSlots)
         }
-        let dir = SceneSaver.savedDirectory()
-        let fm = FileManager.default
+        let dest = SceneSaver.savedDirectory().appendingPathComponent("\(name).\(SceneSaver.ext)")
         do {
-            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        } catch {
-            throw Failure.writeFailed(error)
-        }
-        let dest = dir.appendingPathComponent("\(name).\(SceneSaver.ext)")
-        if fm.fileExists(atPath: dest.path) {
-            do {
-                try fm.removeItem(at: dest)
-            } catch {
-                throw Failure.writeFailed(error)
-            }
-        }
-        do {
-            try zip.write(to: dest, options: .atomic)
+            try await Task.detached(priority: .userInitiated) {
+                try VerifiedArchive.scene.install(zip, to: dest)
+            }.value
         } catch {
             throw Failure.writeFailed(error)
         }
@@ -85,7 +76,7 @@ enum IncomingFile {
                 Analytics.event("entry_item")
                 return "Item copied"
             case SceneSaver.ext:
-                try IncomingScene.importURL(url)
+                try await IncomingScene.importURL(url)
                 Analytics.event("entry_saved")
                 return "Scene copied"
             case InstalledPacks.ext:

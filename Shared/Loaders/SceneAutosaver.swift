@@ -1,5 +1,6 @@
 import Bugsnag
 import Foundation
+import UIKit
 
 /// Android `SceneAutosaver`: six recovery snapshots, at most one per six minutes.
 @MainActor
@@ -9,6 +10,8 @@ final class SceneAutosaver {
 
     private var nextAutosaveDate = Date.distantPast
     private var isSaving = false
+    private var pendingCheckpoint: (() -> Void)?
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
     static func directory() -> URL {
         SceneSaver.savedDirectory()
@@ -27,14 +30,40 @@ final class SceneAutosaver {
         tutorial: Bool,
         force: Bool = false
     ) {
-        guard !tutorial, !Self.isPristine(scene), !isSaving else { return }
+        guard !tutorial, !Self.isPristine(scene) else { return }
         guard force || Date() >= nextAutosaveDate else { return }
+        if isSaving {
+            // A background transition can arrive while an earlier snapshot is being verified.
+            pendingCheckpoint = { [weak self] in
+                self?.save(scene: scene, assets: assets, backgrounds: backgrounds, tutorial: tutorial, force: true)
+            }
+            return
+        }
         nextAutosaveDate = Date().addingTimeInterval(Self.interval)
         isSaving = true
-        defer { isSaving = false }
-        let name = "autosaved_at_\(Int(Date().timeIntervalSince1970))"
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Scene autosave") { [weak self] in
+            self?.endBackgroundTask()
+        }
+        Task {
+            await write(scene: scene, assets: assets, backgrounds: backgrounds)
+            isSaving = false
+            endBackgroundTask()
+            let next = pendingCheckpoint
+            pendingCheckpoint = nil
+            next?()
+        }
+    }
+
+    private func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
+    }
+
+    private func write(scene: StickmanScene, assets: UnitAssets, backgrounds: BackgroundAssets) async {
+        let name = "autosaved_at_\(Int(Date().timeIntervalSince1970 * 1000))"
         do {
-            _ = try SceneSaver.save(
+            _ = try await SceneSaver.save(
                 scene: scene,
                 assets: assets,
                 backgrounds: backgrounds,

@@ -150,9 +150,10 @@ enum ItemMeta {
     }
 }
 
-struct ZipError: Error, CustomStringConvertible {
+nonisolated struct ZipError: LocalizedError, CustomStringConvertible {
     let message: String
     var description: String { message }
+    var errorDescription: String? { message }
 }
 
 nonisolated enum ZipStore {
@@ -177,6 +178,16 @@ nonisolated enum ZipStore {
 
         func contains(_ name: String) -> Bool {
             entriesByName[name] != nil
+        }
+
+        func verifyEntries(_ inspect: (String, Data) throws -> Void) throws {
+            for (name, entry) in entriesByName {
+                let data = try dataThrowing(named: name)
+                guard CRC32.hash(data) == entry.crc else {
+                    throw ZipError(message: "ZIP checksum mismatch for '\(name)'")
+                }
+                try inspect(name, data)
+            }
         }
 
         func dataThrowing(named name: String) throws -> Data {
@@ -344,6 +355,7 @@ nonisolated enum ZipStore {
 
     nonisolated fileprivate struct Entry {
         var name: String
+        var crc: UInt32
         var method: UInt16
         var compressed: Int
         var uncompressed: Int
@@ -375,6 +387,7 @@ nonisolated enum ZipStore {
                 throw ZipError(message: "ZipStore archive is password-protected")
             }
             let method = try zip.u16(cursor + 10)
+            let crc = try zip.u32(cursor + 16)
             let compressed = Int(try zip.u32(cursor + 20))
             let uncompressed = Int(try zip.u32(cursor + 24))
             let nameLen = Int(try zip.u16(cursor + 28))
@@ -405,6 +418,7 @@ nonisolated enum ZipStore {
             result.append(
                 Entry(
                     name: entryName,
+                    crc: crc,
                     method: method,
                     compressed: compressed,
                     uncompressed: uncompressed,
@@ -465,8 +479,12 @@ nonisolated enum ZipStore {
         compressedSize: Int,
         uncompressedSize: Int
     ) throws -> Data {
-        if uncompressedSize <= 0 {
-            throw ZipError(message: "ItemLoader deflate uncompressed size \(uncompressedSize)")
+        // Android writes empty, deflated .name markers. The decoder needs a nonempty buffer.
+        if uncompressedSize == 0 {
+            guard compressedSize == 2, try zip.u16(offset) == 0x0003 else {
+                throw ZipError(message: "Invalid empty DEFLATE entry")
+            }
+            return Data()
         }
         if uncompressedSize > maxEntryUncompressed {
             throw ZipError(message: "ZipStore deflate uncompressed size \(uncompressedSize)")

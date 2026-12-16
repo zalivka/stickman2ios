@@ -71,6 +71,7 @@ struct SceneEditorScreen: View {
     @State private var scaleStartByFrame: [Int: [String: CGFloat]] = [:]
     @State private var stretchHold = false
     @State private var showingSave = false
+    @State private var savingProject = false
     @State private var showingSlotsFullAlert = false
     @State private var showingLastSlotAlert = false
     @State private var showingExportLimitAlert = false
@@ -158,6 +159,9 @@ struct SceneEditorScreen: View {
                 }
         } else {
             editorReady
+                .disabled(savingProject)
+                .overlay { if savingProject && !showingSave { ProgressView() } }
+                .interactiveDismissDisabled(savingProject)
                 .analyticsScreen("scene_editor")
                 .onAppear { autosaver.resetInterval() }
         }
@@ -583,6 +587,9 @@ struct SceneEditorScreen: View {
                 onSave: { confirmSave() },
                 onOverride: { replaced in confirmSave(replacing: replaced) }
             )
+            .disabled(savingProject)
+            .interactiveDismissDisabled(savingProject)
+            .overlay { if savingProject { ProgressView() } }
         }
         .sheet(isPresented: Binding(
             get: { paywallSource != nil },
@@ -2123,18 +2130,34 @@ struct SceneEditorScreen: View {
     }
 
     private func saveProject(replacing replaced: SavedScenes.Item? = nil) {
+        guard !savingProject else { return }
+        savingProject = true
+        Task { [scene, saveName] in
+            defer { savingProject = false }
+            await writeProject(snapshot: scene, name: saveName, replacing: replaced)
+        }
+    }
+
+    private func writeProject(snapshot: StickmanScene, name: String, replacing replaced: SavedScenes.Item?) async {
         do {
-            let saved = try SceneSaver.save(
-                scene: scene,
+            let saved = try await SceneSaver.save(
+                scene: snapshot,
                 assets: assets,
                 backgrounds: backgrounds,
-                name: saveName
+                name: name
             )
             if let replaced, replaced.name != saved {
-                try FileManager.default.removeItem(at: replaced.url)
+                // A case-only rename can refer to the file we just committed.
+                let destination = SceneSaver.savedDirectory().appendingPathComponent("\(saved).\(SceneSaver.ext)")
+                let old = try replaced.url.resourceValues(forKeys: [.fileResourceIdentifierKey])
+                let new = try destination.resourceValues(forKeys: [.fileResourceIdentifierKey])
+                if let oldID = old.fileResourceIdentifier, let newID = new.fileResourceIdentifier,
+                   !oldID.isEqual(newID) {
+                    try FileManager.default.removeItem(at: replaced.url)
+                }
             }
             lastSavedName = saved
-            savedSceneSnapshot = scene
+            savedSceneSnapshot = snapshot
             Analytics.event("scene_saved")
             NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
             showingSave = false

@@ -93,7 +93,7 @@ enum ItemSaver {
                     pngs: Dictionary(uniqueKeysWithValues: livePngs.map { ($0.name, $0.data) })
                 )
             )
-        } else if let source, try ZipStore.namesThrowing(in: source).contains("assets.xml") {
+        } else {
             files.append((name: "assets.xml", data: try AssetsXML.serialize(rows: [], fullName: fullName)))
         }
 
@@ -117,15 +117,8 @@ enum ItemSaver {
         files.append((name: "thumb.png", data: thumb))
         files.append((name: "poster.png", data: poster))
 
-        let zip = try ZipStore.archive(files)
-        let fm = FileManager.default
-        let dir = CustomItems.directory()
-        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = CustomItems.file(systemName: fileName)
-        if fm.fileExists(atPath: url.path) {
-            try fm.removeItem(at: url)
-        }
-        try zip.write(to: url, options: .atomic)
+        try VerifiedArchive.item.save(files, to: url)
         DispatchQueue.main.async {
             NotificationCenter.default.post(name: .customItemsDidChange, object: nil)
         }
