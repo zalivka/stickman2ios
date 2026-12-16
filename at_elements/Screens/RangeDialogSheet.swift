@@ -11,6 +11,7 @@ struct RangePicker: View {
     var showsChannelPicker: Bool = false
     var initialChannel: TweenChannel = .both
     var preview: ((Int) -> AnyView)?
+    var tickColorForFrame: ((Int) -> Color)? = nil
     var canApply: ((ClosedRange<Int>) -> Bool)? = nil
     var canApplyWithChannel: ((ClosedRange<Int>, TweenChannel) -> Bool)? = nil
     var warning: ((ClosedRange<Int>) -> String?)? = nil
@@ -36,6 +37,7 @@ struct RangePicker: View {
         showsChannelPicker: Bool = false,
         initialChannel: TweenChannel = .both,
         preview: ((Int) -> AnyView)? = nil,
+        tickColorForFrame: ((Int) -> Color)? = nil,
         canApply: ((ClosedRange<Int>) -> Bool)? = nil,
         canApplyWithChannel: ((ClosedRange<Int>, TweenChannel) -> Bool)? = nil,
         warning: ((ClosedRange<Int>) -> String?)? = nil,
@@ -56,6 +58,7 @@ struct RangePicker: View {
         self.showsChannelPicker = showsChannelPicker
         self.initialChannel = initialChannel
         self.preview = preview
+        self.tickColorForFrame = tickColorForFrame
         self.canApply = canApply
         self.canApplyWithChannel = canApplyWithChannel
         self.warning = warning
@@ -120,7 +123,8 @@ struct RangePicker: View {
                 currentIndex: $currentIndex,
                 range: $draft,
                 axis: .horizontal,
-                pinMapping: .identity
+                pinMapping: .identity,
+                tickColorForFrame: tickColorForFrame
             )
             .padding(.horizontal, 8)
             .padding(.vertical, 8)

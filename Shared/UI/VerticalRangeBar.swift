@@ -33,6 +33,7 @@ struct VerticalRangeBar: View {
     @Binding var range: ClosedRange<Int>
     var axis: Axis = .vertical
     var pinMapping: PinMapping = .inverted
+    var tickColorForFrame: ((Int) -> Color)? = nil
     var onDoubleTap: () -> Void = {}
 
     @State private var dragRef = DragRef()
@@ -200,6 +201,37 @@ struct VerticalRangeBar: View {
             drawHorizontalTrack(context: context, size: size, activeRange: activeRange)
             return
         }
+        let manyTicks = (frameCount - 1) > 50
+        let baseRadius = manyTicks ? Self.tickHeight / 3 : Self.tickHeight / 2
+
+        if let tickColorForFrame {
+            let startPin = min(pinOf(frame: activeRange.lowerBound), pinOf(frame: activeRange.upperBound))
+            let endPin = max(pinOf(frame: activeRange.lowerBound), pinOf(frame: activeRange.upperBound))
+            if startPin < endPin {
+                for pin in startPin..<endPin {
+                    let frame = frameOf(pin: pin)
+                    let p0 = trackPoint(pin: pin, size: size)
+                    let p1 = trackPoint(pin: pin + 1, size: size)
+                    var seg = Path()
+                    seg.move(to: p0)
+                    seg.addLine(to: p1)
+                    context.stroke(seg, with: .color(tickColorForFrame(frame)), lineWidth: Self.selectedTickThickness)
+                }
+            }
+
+            for pin in 0..<frameCount {
+                let frame = frameOf(pin: pin)
+                if activeRange.contains(frame) {
+                    continue
+                }
+                let point = trackPoint(pin: pin, size: size)
+                let radius = baseRadius * (pin == 0 || pin == frameCount - 1 ? 2 : 1)
+                let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
+                context.fill(Path(ellipseIn: rect), with: .color(tickColorForFrame(frame)))
+            }
+            return
+        }
+
         let start = trackPoint(frame: activeRange.lowerBound, size: size)
         let end = trackPoint(frame: activeRange.upperBound, size: size)
         if start.y != end.y {
@@ -209,8 +241,6 @@ struct VerticalRangeBar: View {
             context.stroke(selectedPath, with: .color(Self.tickColor), lineWidth: Self.selectedTickThickness)
         }
 
-        let manyTicks = (frameCount - 1) > 50
-        let baseRadius = manyTicks ? Self.tickHeight / 3 : Self.tickHeight / 2
         var unselectedPath = Path()
 
         for pin in 0..<frameCount {
@@ -230,6 +260,35 @@ struct VerticalRangeBar: View {
     }
 
     private func drawHorizontalTrack(context: GraphicsContext, size: CGSize, activeRange: ClosedRange<Int>) {
+        if let tickColorForFrame {
+            let manyTicks = (frameCount - 1) > 50
+            let baseRadius = manyTicks ? Self.tickHeight / 3 : Self.tickHeight / 2
+            let startPin = min(pinOf(frame: activeRange.lowerBound), pinOf(frame: activeRange.upperBound))
+            let endPin = max(pinOf(frame: activeRange.lowerBound), pinOf(frame: activeRange.upperBound))
+            if startPin < endPin {
+                for pin in startPin..<endPin {
+                    let frame = frameOf(pin: pin)
+                    let p0 = trackPoint(pin: pin, size: size)
+                    let p1 = trackPoint(pin: pin + 1, size: size)
+                    var seg = Path()
+                    seg.move(to: p0)
+                    seg.addLine(to: p1)
+                    context.stroke(seg, with: .color(tickColorForFrame(frame)), lineWidth: Self.selectedTickThickness)
+                }
+            }
+            for pin in 0..<frameCount {
+                let frame = frameOf(pin: pin)
+                if activeRange.contains(frame) {
+                    continue
+                }
+                let point = trackPoint(pin: pin, size: size)
+                let radius = baseRadius * (pin == 0 || pin == frameCount - 1 ? 2 : 1)
+                let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
+                context.fill(Path(ellipseIn: rect), with: .color(tickColorForFrame(frame)))
+            }
+            return
+        }
+
         let first = trackPoint(pin: 0, size: size)
         let last = trackPoint(pin: frameCount - 1, size: size)
         var track = Path()

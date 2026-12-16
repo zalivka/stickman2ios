@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-struct PictureMove {
+struct PictureMove: Equatable {
     static let identity = PictureMove(scale: 1, rotate: 0, x: 0, y: 0)
 
     var scale: CGFloat

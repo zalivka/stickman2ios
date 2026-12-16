@@ -17,6 +17,15 @@ enum SolidBackgrounds {
 
     static let reset = "#FFFFFF"
 
+    /// Android `R.array.bg_thumbs`: frame & range-bar colors for non-solid backgrounds.
+    static let thumbPalette: [Color] = [
+        Color(red: 0xF9 / 255, green: 0xF2 / 255, blue: 0x84 / 255),
+        Color(red: 0xED / 255, green: 0x4E / 255, blue: 0x0A / 255),
+        Color(red: 0x32 / 255, green: 0xFC / 255, blue: 0x7C / 255),
+        Color(red: 0x32 / 255, green: 0xFC / 255, blue: 0xF5 / 255),
+        Color(red: 0xFC / 255, green: 0x32 / 255, blue: 0xE1 / 255)
+    ]
+
     static func hex(from color: UIColor) -> String? {
         var r: CGFloat = 0
         var g: CGFloat = 0
@@ -53,6 +62,12 @@ private struct DrawSession: Identifiable {
     var retargetName: String? = nil
 }
 
+private struct SingleFrameApplyPrompt: Equatable {
+    let bgName: String
+    let frameIndex: Int
+    let token: Int
+}
+
 struct BgAnimatorScreen: View {
     @Binding var scene: StickmanScene
     var assets: UnitAssets
@@ -74,6 +89,8 @@ struct BgAnimatorScreen: View {
     @State private var tweenApplyBgName: String?
     @State private var drawSession: DrawSession?
     @State private var toast = ""
+    @State private var singleFramePrompt: SingleFrameApplyPrompt?
+    @State private var singleFramePromptToken = 0
     @State private var backgroundRevision = 0
     @State private var bgHold = BgHold()
     @StateObject private var undo = SceneUndo()
@@ -98,6 +115,7 @@ struct BgAnimatorScreen: View {
             )
         )
         _extraColors = State(initialValue: Self.nonStandardSolids(in: scene.wrappedValue))
+        _tempBackgrounds = State(initialValue: Self.distinctBackgrounds(in: scene.wrappedValue))
     }
 
     var body: some View {
@@ -121,8 +139,10 @@ struct BgAnimatorScreen: View {
                         pictureMode: pictureStrip,
                         backgrounds: backgrounds,
                         selected: scene.currentFrameOrNil?.bgName,
+                        canApplyRange: scene.frames.count >= 2,
+                        frameColor: bgThumbColor,
                         onPick: applyBackground,
-                        onLongPress: beginRangePick,
+                        onApplyRange: beginRangePick,
                         onEdit: { openEdit(bgName: $0) },
                         onAdd: { showingColorPicker = true }
                     )
@@ -142,7 +162,8 @@ struct BgAnimatorScreen: View {
                             bail(error)
                         }
                     },
-                    stickStyle: tweenStickStyle
+                    stickStyle: tweenStickStyle,
+                    rangeTickColor: rangeBarTickColor
                 )
         }
         .overlay(alignment: .top) {
@@ -210,6 +231,7 @@ struct BgAnimatorScreen: View {
                             )
                         )
                     },
+                    tickColorForFrame: rangeBarTickColor,
                     onCancel: { pendingRangeBg = nil },
                     onApply: { span in
                         applyBackground(bgName, to: span)
@@ -218,7 +240,59 @@ struct BgAnimatorScreen: View {
                         pendingRangeBg = nil
                     }
                 )
-                .ignoresSafeArea()
+                .ignoresSafeArea(edges: [.horizontal, .bottom])
+                .modifier(StatusBarClearance())
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let prompt = singleFramePrompt,
+               toast.isEmpty,
+               pendingRangeBg == nil,
+               navMode == .frames,
+               scene.frames.count >= 2 {
+                HStack(spacing: 10) {
+                    Text("Applied to frame \(prompt.frameIndex + 1)")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.trailing, 2)
+                    Button {
+                        let bgName = prompt.bgName
+                        singleFramePrompt = nil
+                        applyBackground(bgName, to: 0...(scene.frames.count - 1))
+                    } label: {
+                        Text("Apply to All")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(MainPanel.insert, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        let bgName = prompt.bgName
+                        singleFramePrompt = nil
+                        beginRangePick(bgName)
+                    } label: {
+                        Text("Apply to Range")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(MainPanel.tween, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(MainPanel.pane)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.45), radius: 8, y: 3)
+                .padding(.bottom, 16)
+                .paddingBottomSafeArea()
             }
         }
         .overlay {
@@ -255,6 +329,7 @@ struct BgAnimatorScreen: View {
                         )
                     )
                 },
+                tickColorForFrame: rangeBarTickColor,
                 canApply: canApplyTween(range:),
                 onApply: { next in
                     showingTweenRange = false
@@ -529,8 +604,13 @@ struct BgAnimatorScreen: View {
             for index in scene.frames.indices where scene.frames[index].bgName == retargetName {
                 scene.frames[index].bgName = saved.bgName
             }
-            tempBackgrounds.removeAll { $0 == retargetName }
-            if !tempBackgrounds.contains(saved.bgName) {
+            if let slot = tempBackgrounds.firstIndex(of: retargetName) {
+                if tempBackgrounds.contains(saved.bgName) {
+                    tempBackgrounds.remove(at: slot)
+                } else {
+                    tempBackgrounds[slot] = saved.bgName
+                }
+            } else if !tempBackgrounds.contains(saved.bgName) {
                 tempBackgrounds.append(saved.bgName)
             }
             backgroundRevision += 1
@@ -684,6 +764,35 @@ struct BgAnimatorScreen: View {
         return (span.easingType.chipColor, scale)
     }
 
+    /// Android `BgAnimatorActivity2.setupRangeBar` `IBgStyle.color(String)`:
+    /// solid colors use their own RGB; picture backgrounds cycle through `R.array.bg_thumbs`.
+    private func bgThumbColor(_ bgName: String) -> Color {
+        if bgName.hasPrefix("#") {
+            if let rgba = HexRGB.parse(bgName) {
+                return Color(red: rgba.r, green: rgba.g, blue: rgba.b, opacity: rgba.a)
+            }
+            return .white
+        }
+        let names = stripNames
+        guard let index = names.firstIndex(of: bgName), !SolidBackgrounds.thumbPalette.isEmpty else {
+            return .red
+        }
+        return SolidBackgrounds.thumbPalette[index % SolidBackgrounds.thumbPalette.count]
+    }
+
+    /// Android `BgAnimatorActivity2.setupRangeBar` `IBgStyle.color(int)`:
+    /// tween span color if inside a background tween, else the frame's background color.
+    private func rangeBarTickColor(_ frameIndex: Int) -> Color {
+        if let span = scene.backgroundTweens.findContaining(frameIndex: frameIndex) {
+            return span.easingType.chipColor
+        }
+        guard frameIndex >= 0, frameIndex < scene.frames.count else {
+            return VerticalRangeBar.tickColor
+        }
+        let bgName = scene.frames[frameIndex].bgName ?? SolidBackgrounds.reset
+        return bgThumbColor(bgName)
+    }
+
     private var pickerInitialColor: UIColor {
         guard let name = scene.currentFrameOrNil?.bgName, name.hasPrefix("#") else {
             return UIColor.white
@@ -701,10 +810,11 @@ struct BgAnimatorScreen: View {
 
     /// Android `BgAdapter.reset`: once any non-solid background is in play, the strip lists the
     /// scene's backgrounds (solids included) plus this session's picks, instead of color suggestions.
+    /// `tempBackgrounds` is seeded in `init` so applying a background to frame 0 does not reorder the strip.
     private var stripNames: [String] {
         var seen = Set<String>()
         var used: [String] = []
-        for name in scene.frames.compactMap(\.bgName) + tempBackgrounds where !seen.contains(name) {
+        for name in tempBackgrounds + scene.frames.compactMap(\.bgName) where !seen.contains(name) {
             seen.insert(name)
             used.append(name)
         }
@@ -712,6 +822,16 @@ struct BgAnimatorScreen: View {
             return thumbColors
         }
         return used
+    }
+
+    private static func distinctBackgrounds(in scene: StickmanScene) -> [String] {
+        var seen = Set<String>()
+        var list: [String] = []
+        for name in scene.frames.compactMap(\.bgName) where !seen.contains(name) {
+            seen.insert(name)
+            list.append(name)
+        }
+        return list
     }
 
     private var thumbColors: [String] {
@@ -795,6 +915,7 @@ struct BgAnimatorScreen: View {
             applyBackground(bgName)
             return
         }
+        singleFramePrompt = nil
         pendingRangeBg = bgName
     }
 
@@ -803,8 +924,24 @@ struct BgAnimatorScreen: View {
         case .frames:
             let index = scene.currentIndex
             applyBackground(bgName, to: index...index)
+            if scene.frames.count >= 2 {
+                showSingleFramePrompt(bgName: bgName, frameIndex: index)
+            }
         case .range:
+            singleFramePrompt = nil
             applyBackground(bgName, to: range)
+        }
+    }
+
+    private func showSingleFramePrompt(bgName: String, frameIndex: Int) {
+        singleFramePromptToken += 1
+        let token = singleFramePromptToken
+        singleFramePrompt = SingleFrameApplyPrompt(bgName: bgName, frameIndex: frameIndex, token: token)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if singleFramePrompt?.token == token {
+                singleFramePrompt = nil
+            }
         }
     }
 
@@ -990,6 +1127,7 @@ struct BgAnimatorScreen: View {
         if !undo.canUndo {
             return
         }
+        singleFramePrompt = nil
         do {
             try undo.restore(into: &scene)
         } catch {
@@ -1061,17 +1199,34 @@ private final class BgHold {
     var undoArmed = false
 }
 
-private struct UsedBackgroundEditMenu: ViewModifier {
+/// Android `showThumbContextMenu`: long-press opens a menu with "Apply the background to a range of frames"
+/// and (for user-drawn backgrounds only) "Edit".
+private struct BackgroundThumbContextMenu: ViewModifier {
     var name: String
+    var canApplyRange: Bool
+    var onApplyRange: (String) -> Void
     var onEdit: (String) -> Void
 
+    private var isEditable: Bool {
+        name.hasPrefix(BackgroundStore.usermadePrefix)
+    }
+
     func body(content: Content) -> some View {
-        if name.hasPrefix("#") {
-            content
-        } else {
+        if canApplyRange || isEditable {
             content.contextMenu {
-                Button("Edit") { onEdit(name) }
+                if canApplyRange {
+                    Button("Apply the background to a range of frames") {
+                        onApplyRange(name)
+                    }
+                }
+                if isEditable {
+                    Button("Edit") {
+                        onEdit(name)
+                    }
+                }
             }
+        } else {
+            content
         }
     }
 }
@@ -1081,13 +1236,16 @@ private struct BackgroundStrip: View {
     static let pictureWidth: CGFloat = 88
     private static let colorSwatch: CGFloat = 36
     private static let pictureSwatch: CGFloat = 72
+    private static let editableMarkerColor = Color(red: 0x99 / 255, green: 0xC9 / 255, blue: 0x3C / 255)
 
     var names: [String]
     var pictureMode: Bool
     var backgrounds: BackgroundAssets
     var selected: String?
+    var canApplyRange: Bool
+    var frameColor: (String) -> Color
     var onPick: (String) -> Void
-    var onLongPress: (String) -> Void
+    var onApplyRange: (String) -> Void
     var onEdit: (String) -> Void
     var onAdd: () -> Void
 
@@ -1100,24 +1258,40 @@ private struct BackgroundStrip: View {
             VStack(spacing: 8) {
                 ForEach(names, id: \.self) { name in
                     let side = pictureMode ? Self.pictureSwatch : Self.colorSwatch
+                    let selectedSwatch = isSelected(name)
+                    let isSolid = name.hasPrefix("#")
                     swatch(name)
+                        .padding(isSolid ? 0 : 4)
                         .frame(width: side, height: side)
+                        .background(isSolid ? Color(white: 0.25) : frameColor(name))
                         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .overlay {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
                                 .stroke(
-                                    isSelected(name) ? Color.white : Color(white: 0.25),
-                                    lineWidth: isSelected(name) ? 3 : 1
+                                    selectedSwatch ? Color.white : (isSolid ? Color(white: 0.25) : frameColor(name)),
+                                    lineWidth: selectedSwatch ? 3 : 1
                                 )
+                        }
+                        .overlay(alignment: .topTrailing) {
+                            if name.hasPrefix(BackgroundStore.usermadePrefix) {
+                                Circle()
+                                    .fill(Self.editableMarkerColor)
+                                    .frame(width: 8, height: 8)
+                                    .padding(6)
+                            }
                         }
                         .contentShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .onTapGesture {
                             onPick(name)
                         }
-                        .onLongPressGesture(minimumDuration: 0.35, perform: {
-                            onLongPress(name)
-                        })
-                        .modifier(UsedBackgroundEditMenu(name: name, onEdit: onEdit))
+                        .modifier(
+                            BackgroundThumbContextMenu(
+                                name: name,
+                                canApplyRange: canApplyRange,
+                                onApplyRange: onApplyRange,
+                                onEdit: onEdit
+                            )
+                        )
                         .accessibilityLabel(name)
                         .accessibilityAddTraits(.isButton)
                 }
