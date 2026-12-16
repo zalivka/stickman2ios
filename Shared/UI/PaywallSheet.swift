@@ -1,83 +1,62 @@
+import AVFoundation
 import StoreKit
 import SwiftUI
 import UIKit
 
-/// One-time Pro upgrade sheet (`docs/ios_monetization.md`, `doc/good_dialog.md`).
 struct PaywallSheet: View {
     let source: String
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var didConvert = false
     @State private var toast = ""
     private let purchases = Purchases.shared
 
-    private struct Perk: Identifiable {
-        let id: String
-        let icon: String
-        let accent: Color
-        let title: String
-        let subtitle: String
-    }
-
-    private static let perks: [Perk] = [
-        Perk(
-            id: "no_watermark",
-            icon: "sparkles.tv",
-            accent: SkeletonChrome.bonesAccent,
-            title: "No Watermark Slate",
-            subtitle: "Export clean videos without the 3-second end logo"
-        ),
-        Perk(
-            id: "unlimited_export",
-            icon: "film.stack",
-            accent: SkeletonChrome.boneNew,
-            title: "Unlimited Export Length",
-            subtitle: "Export movies longer than \(AppSettings.defaultMaxExportKeyframes) keyframes"
-        ),
-        Perk(
-            id: "unlimited_projects",
-            icon: "folder.fill.badge.plus",
-            accent: SkeletonChrome.drawAccent,
-            title: "Unlimited Saved Projects",
-            subtitle: "Save more than \(AppSettings.defaultMaxProjectSlots) scenes in your library"
-        ),
-        Perk(
-            id: "unlimited_items",
-            icon: "figure.walk.motion",
-            accent: SkeletonChrome.bonesAccent,
-            title: "Unlimited Custom Items",
-            subtitle: "Create and save more than \(AppSettings.defaultMaxCustomItems) custom items"
-        )
-    ]
+    private var busy: Bool { purchases.isPurchasing || purchases.isRestoring }
 
     var body: some View {
-        VStack(spacing: 0) {
-            topPanel
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(Self.perks) { perk in
-                        perkCard(perk)
+        GeometryReader { geometry in
+            let artWidth = min(geometry.size.width * 0.42, max(0, geometry.size.width - 330))
+            HStack(spacing: 0) {
+                RiderPreview(playing: !reduceMotion && scenePhase == .active)
+                    .frame(width: artWidth, height: geometry.size.height)
+                    .accessibilityHidden(true)
+                    .background(Color(red: 1, green: 253 / 255, blue: 246 / 255).ignoresSafeArea())
+                    .overlay(alignment: .topLeading) {
+                        BackCircleButton { dismiss() }.padding(10)
                     }
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-                .padding(.bottom, 14)
+                    #if DEBUG
+                    .overlay(alignment: .bottomLeading) {
+                        Button("Remove purchase") {
+                            didConvert = true
+                            purchases.debugResetPurchase()
+                            dismiss()
+                            ToastCenter.show("Purchase reset")
+                        }
+                        .font(.caption)
+                        .buttonStyle(.bordered)
+                        .tint(.black)
+                        .disabled(busy)
+                        .accessibilityIdentifier("paywall_remove_purchase")
+                    }
+                    #endif
+                offer
+                    .frame(maxWidth: 440)
+                    .padding(.horizontal, geometry.size.width < 720 ? 16 : 24)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            footerBar
         }
         .background(SkeletonChrome.pane.ignoresSafeArea())
         .overlay {
             if !toast.isEmpty {
                 Text(toast)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.headline)
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .background(Color.black.opacity(0.82))
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .padding(16)
+                    .background(.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 8))
                     .padding(.horizontal, 20)
-                    .padding(.bottom, 84)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .allowsHitTesting(false)
             }
         }
@@ -86,252 +65,204 @@ struct PaywallSheet: View {
         .presentationBackground(SkeletonChrome.pane)
         .onAppear {
             Analytics.event("paywall_shown", ["source": source])
-            Task {
-                await purchases.loadProduct()
-            }
+            Task { await purchases.loadProduct() }
         }
         .onDisappear {
-            if !didConvert {
-                Analytics.event("paywall_dismissed", ["source": source])
-            }
+            if !didConvert { Analytics.event("paywall_dismissed", ["source": source]) }
         }
     }
 
-    private var topPanel: some View {
+    private var offer: some View {
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: 0) {
+                benefits(compact: false)
+                checkout
+            }
+            VStack(spacing: 0) {
+                benefits(compact: true)
+                checkout
+            }
+            VStack(spacing: 0) {
+                ScrollView { benefits(compact: true) }.frame(minHeight: 64, idealHeight: 64)
+                checkout.fixedSize(horizontal: false, vertical: true)
+            }
+            ScrollView {
+                benefits(compact: true)
+                checkout
+            }
+        }
+        .foregroundStyle(.white)
+    }
+
+    private func benefits(compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 6 : 10) {
+            Text("Drawing Cartoons PRO")
+                .font(compact ? .title3.bold() : .title2.bold())
+                .accessibilityAddTraits(.isHeader)
+            if !compact {
+                Text("Make longer cartoons. Keep everything you create.")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.72))
+            }
+            SkeletonChrome.bonesAccent.frame(width: 36, height: 3)
+                .padding(.vertical, compact ? 2 : 6)
+            Group {
+                Text("No logo at the end of your videos")
+                Text("Unlimited export length")
+                Text("Unlimited saved projects")
+                Text("Unlimited custom items")
+            }
+            .font(compact ? .subheadline : .body)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, compact ? 12 : 24)
+    }
+
+    private var checkout: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                BackCircleButton {
-                    dismiss()
-                }
-                Image(uiImage: Self.appIcon)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: 38, height: 38)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .stroke(Color.white.opacity(0.2), lineWidth: 1)
-                    )
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Unlock Full Version")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text("One-time purchase · No subscription · Own forever")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.55))
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if purchases.isPro {
+                Text("Drawing Cartoons PRO Unlocked")
+                    .font(.headline)
+                    .foregroundStyle(SkeletonChrome.boneNew)
+                    .accessibilityIdentifier("paywall_unlocked")
+            } else {
                 Button {
-                    UIApplication.shared.open(AppSettings.privacyPolicyURL)
+                    Task { await buy() }
                 } label: {
-                    Text("Privacy Policy")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.55))
-                        .underline()
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("paywall_privacy_policy")
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
-            .padding(.bottom, 10)
-            SkeletonChrome.bonesAccent.frame(height: 3)
-        }
-        .background(SkeletonChrome.pane)
-    }
-
-    private func perkCard(_ perk: Perk) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(perk.accent.opacity(0.2))
-                    .frame(width: 34, height: 34)
-                Image(systemName: perk.icon)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(perk.accent)
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(perk.title)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
-                Text(perk.subtitle)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.white.opacity(0.55))
-            }
-            Spacer(minLength: 8)
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(SkeletonChrome.boneNew)
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(0.06))
-        )
-    }
-
-    private var footerBar: some View {
-        let busy = purchases.isPurchasing || purchases.isRestoring
-        let unlocked = purchases.isPro
-        let buyLabel: String = {
-            if let displayPrice = purchases.product?.displayPrice {
-                return "Unlock Pro — \(displayPrice)"
-            }
-            return purchases.isLoadingProduct ? "Loading price…" : "Unlock Pro"
-        }()
-        return VStack(spacing: 10) {
-            Rectangle()
-                .fill(Color.white.opacity(0.12))
-                .frame(height: 1)
-            HStack(spacing: 12) {
-                #if DEBUG
-                Button {
-                    didConvert = true
-                    purchases.debugResetPurchase()
-                    dismiss()
-                    ToastCenter.show("Purchase reset")
-                } label: {
-                    Text("Remove purchase")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.orange)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .background(
-                            Capsule()
-                                .fill(Color.orange.opacity(0.15))
-                        )
-                }
-                .buttonStyle(.plain)
-                .disabled(busy)
-                .accessibilityIdentifier("paywall_remove_purchase")
-                #endif
-
-                if unlocked {
                     HStack(spacing: 8) {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.system(size: 16, weight: .bold))
-                        Text("Drawing Cartoons PRO Unlocked")
-                            .font(.system(size: 16, weight: .bold))
+                        if purchases.isPurchasing || purchases.isLoadingProduct {
+                            ProgressView().tint(.black).controlSize(.small)
+                        }
+                        Text(buyLabel).font(.headline)
                     }
                     .foregroundStyle(.black)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(
-                        Capsule()
-                            .fill(SkeletonChrome.boneNew)
-                    )
-                    .accessibilityIdentifier("paywall_unlocked")
-                } else {
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(SkeletonChrome.boneNew, in: Capsule())
+                }
+                .disabled(busy || purchases.isLoadingProduct)
+                .accessibilityIdentifier("paywall_buy")
+                Text("One-time purchase. No subscription.")
+                    .font(.footnote.weight(.medium))
+                    .padding(.top, 7)
+            }
+            HStack(spacing: 24) {
+                if !purchases.isPro {
                     Button {
-                        Task {
-                            switch await purchases.restore() {
-                            case .restored:
-                                didConvert = true
-                                dismiss()
-                                ToastCenter.show("Pro unlocked!")
-                            case .notFound:
-                                showToast("No previous purchase found")
-                            case .cancelled:
-                                break
-                            case .failed(let message):
-                                showToast(message)
-                            }
-                        }
+                        Task { await restore() }
                     } label: {
-                        HStack(spacing: 6) {
-                            if purchases.isRestoring {
-                                ProgressView()
-                                    .tint(.white)
-                                    .controlSize(.small)
-                            }
-                            Text("Restore Purchases")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(Color.white.opacity(0.8))
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .background(
-                            Capsule()
-                                .fill(Color.white.opacity(0.1))
-                        )
+                        Text(purchases.isRestoring ? "Restoring…" : "Restore Purchases")
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .disabled(busy)
                     .accessibilityIdentifier("paywall_restore")
-
-                    Button {
-                        Task {
-                            let outcome = await purchases.purchase(source: source)
-                            switch outcome {
-                            case .purchased:
-                                didConvert = true
-                                dismiss()
-                                ToastCenter.show("Pro unlocked!")
-                            case .pending:
-                                didConvert = true
-                                dismiss()
-                                ToastCenter.show("Purchase is pending approval")
-                            case .cancelled:
-                                break
-                            case .failed(let message):
-                                showToast(message)
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 8) {
-                            if purchases.isPurchasing {
-                                ProgressView()
-                                    .tint(.black)
-                                    .controlSize(.small)
-                            }
-                            Text(buyLabel)
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(.black)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(
-                            Capsule()
-                                .fill(SkeletonChrome.boneNew)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(busy)
-                    .accessibilityIdentifier("paywall_buy")
                 }
+                Button("Privacy Policy") { UIApplication.shared.open(AppSettings.privacyPolicyURL) }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("paywall_privacy_policy")
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 12)
+            .font(.footnote)
+            .foregroundStyle(.white.opacity(0.72))
         }
-        .background(SkeletonChrome.pane)
+        .multilineTextAlignment(.center)
+        .buttonStyle(.plain)
+    }
+
+    private var buyLabel: String {
+        if let price = purchases.product?.displayPrice { return "Unlock Pro — \(price)" }
+        return purchases.isLoadingProduct ? "Loading price…" : "Retry loading price"
+    }
+
+    private func buy() async {
+        guard purchases.product != nil else {
+            await purchases.loadProduct()
+            if purchases.product == nil { showToast("Price unavailable. Check your connection and try again.") }
+            return
+        }
+        switch await purchases.purchase(source: source) {
+        case .purchased: finish("Pro unlocked!")
+        case .pending: finish("Purchase is pending approval")
+        case .cancelled: break
+        case .failed(let message): showToast(message)
+        }
+    }
+
+    private func restore() async {
+        switch await purchases.restore() {
+        case .restored: finish("Pro unlocked!")
+        case .notFound: showToast("No previous purchase found")
+        case .cancelled: break
+        case .failed(let message): showToast(message)
+        }
+    }
+
+    private func finish(_ message: String) {
+        didConvert = true
+        dismiss()
+        ToastCenter.show(message)
     }
 
     private func showToast(_ text: String) {
         toast = text
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_500_000_000)
-            if toast == text {
-                toast = ""
-            }
+            if toast == text { toast = "" }
         }
     }
+}
 
-    private static let appIcon: UIImage = {
-        guard let url = Bundle.main.url(forResource: "outro_app_icon", withExtension: "png", subdirectory: "chrome")
-            ?? Bundle.main.url(forResource: "outro_app_icon", withExtension: "png")
-        else {
-            // bundled resource: a failure here ships broken, fires on first debug run
-            fatalError("PaywallSheet missing chrome/outro_app_icon.png")
+private struct RiderPreview: UIViewRepresentable {
+    let playing: Bool
+
+    func makeUIView(context: Context) -> RiderView { RiderView() }
+
+    func updateUIView(_ view: RiderView, context: Context) {
+        view.setPlaying(playing)
+    }
+
+    static func dismantleUIView(_ view: RiderView, coordinator: ()) {
+        view.setPlaying(false)
+    }
+
+    final class RiderView: UIView {
+        private let video = AVPlayerLayer()
+        private var looper: AVPlayerLooper?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            guard let poster = UIImage(named: "cucumber_ride") else {
+                fatalError("Missing cucumber_ride.png")
+            }
+            layer.contents = poster.cgImage
+            layer.contentsGravity = .resizeAspect
+            layer.addSublayer(video)
         }
-        guard let data = try? Data(contentsOf: url),
-              let image = UIImage(data: data)
-        else {
-            // bundled resource: a failure here ships broken, fires on first debug run
-            fatalError("PaywallSheet unreadable chrome/outro_app_icon.png")
+
+        required init?(coder: NSCoder) { fatalError("Use init(frame:)") }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            video.frame = bounds
         }
-        return image
-    }()
+
+        func setPlaying(_ playing: Bool) {
+            guard playing else {
+                video.player?.pause()
+                video.player = nil
+                looper = nil
+                return
+            }
+            guard video.player == nil else { return }
+            guard let url = Bundle.main.url(forResource: "cucumber_ride", withExtension: "mp4") else {
+                fatalError("Missing cucumber_ride.mp4")
+            }
+            let player = AVQueuePlayer()
+            player.isMuted = true
+            looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+            video.player = player
+            player.play()
+        }
+    }
 }
