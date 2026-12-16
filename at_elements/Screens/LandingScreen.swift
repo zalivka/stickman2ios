@@ -30,19 +30,21 @@ struct LandingScreen: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                topBar
-                Color.white.opacity(0.12).frame(height: 1)
-                HStack(spacing: 0) {
-                    heroColumn
-                        .frame(width: Self.heroWidth)
-                        .frame(maxHeight: .infinity)
-                    Color.white.opacity(0.10)
-                        .frame(width: 1)
-                        .ignoresSafeArea(edges: .bottom)
-                    LandingProjectsGrid(onOpen: openScene)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+            HStack(spacing: 0) {
+                heroColumn
+                    .frame(width: Self.heroWidth)
+                    .frame(maxHeight: .infinity)
+                LandingProjectsGrid(
+                    onOpen: openScene,
+                    versionName: Self.versionName,
+                    showUnlockPro: monetizationEnabled && !isPro,
+                    onOpenSettings: { openSettings = true },
+                    onUnlockPro: {
+                        Analytics.event("landing_unlock_pro_clicked")
+                        openPaywall = true
+                    }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(Self.pane.ignoresSafeArea())
             .modifier(StatusBarClearance())
@@ -101,53 +103,6 @@ struct LandingScreen: View {
         return AppSettings.isPro
     }
 
-    private var topBar: some View {
-        let pro = isPro
-        return HStack(spacing: 6) {
-            Text(Self.appName)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-            Text(Self.versionName)
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.45))
-                .lineLimit(1)
-            if monetizationEnabled && !pro {
-                unlockProButton.padding(.leading, 4)
-            }
-            Spacer(minLength: 4)
-            Button { openSettings = true } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 15))
-                    .foregroundStyle(.white.opacity(0.78))
-                    .frame(width: 30, height: 28)
-            }
-            .buttonStyle(LandingChromeButtonStyle())
-            .accessibilityLabel("App settings")
-            .accessibilityIdentifier("landing_settings")
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 44)
-        .background(Self.rail)
-    }
-
-    private var unlockProButton: some View {
-        Button {
-            Analytics.event("landing_unlock_pro_clicked")
-            openPaywall = true
-        } label: {
-            Text("Unlock PRO")
-                .font(.system(size: 11.5, weight: .bold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .frame(height: 26)
-                .background(Color.white.opacity(0.14), in: Capsule())
-                .overlay(Capsule().stroke(Self.proBorder, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("landing_unlock_pro")
-    }
-
     private var heroColumn: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
@@ -157,16 +112,14 @@ struct LandingScreen: View {
                 pressed: Self.cartoonPressed,
                 imageSize: 116,
                 color: Self.newCartoonLabel,
-                fontSize: 14.5,
+                fontSize: 15,
                 identifier: "landing_new_cartoon"
             ) {
                 guard opener.loadingName == nil else { return }
                 Analytics.event("scene_opened", ["source": "new", "frames_number": 1])
                 openCartoon = true
             }
-            .padding(.bottom, 14)
-            Color.white.opacity(0.14)
-                .frame(width: 116, height: 1)
+            Spacer(minLength: 0)
             heroButton(
                 title: "Items constructor",
                 idle: Self.itemsIdle,
@@ -179,10 +132,9 @@ struct LandingScreen: View {
                 Analytics.event("item_constructor_opened", ["source": "landing"])
                 openItems = true
             }
-            .padding(.top, 14)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .padding(.top, 14)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -288,15 +240,6 @@ struct LandingScreen: View {
     private static let heroBottom = Color(red: 0x3d / 255, green: 0x40 / 255, blue: 0x4f / 255)
     private static let newCartoonLabel = Color(red: 0xb5 / 255, green: 0xe5 / 255, blue: 0x50 / 255)
     private static let itemsLabel = Color(red: 0x4d / 255, green: 0xd0 / 255, blue: 1)
-    private static let proBorder = Color(red: 0xfc / 255, green: 0x96 / 255, blue: 0x1f / 255).opacity(0.6)
-
-    private static let appName: String = {
-        guard let value = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String,
-              !value.isEmpty else {
-            fatalError("LandingScreen missing CFBundleDisplayName")
-        }
-        return value
-    }()
 
     private static let versionName: String = {
         guard let value = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
@@ -363,16 +306,5 @@ private struct LandingHexButtonStyle: ButtonStyle {
         .padding(.vertical, 8)
         .background(Color.white.opacity(configuration.isPressed ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
-    }
-}
-
-private struct LandingChromeButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.white.opacity(configuration.isPressed ? 0.14 : 0.06))
-            )
-            .contentShape(Rectangle())
     }
 }

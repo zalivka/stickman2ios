@@ -46,7 +46,7 @@ enum SavedScenes {
     }
 
     static func collectAutosaved() -> [Item] {
-        collect(directory: SceneAutosaver.directory(), kind: .autosaved)
+        Array(collect(directory: SceneAutosaver.directory(), kind: .autosaved).prefix(5))
     }
 
     static func collect(directory: URL, kind: Kind) -> [Item] {
