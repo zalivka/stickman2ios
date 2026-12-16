@@ -9,6 +9,14 @@ struct SeekFramesBar: View {
     static let currentDiameter: CGFloat = 13
     static let markWidth: CGFloat = 6
     static let markHeight: CGFloat = 12
+    static let minimapIdleWidth: CGFloat = 3
+    static let minimapScrubWidth: CGFloat = 8
+    static let minimapCenterX: CGFloat = 10
+    static let minimapVerticalInset: CGFloat = 20
+    static let dotCenterX: CGFloat = 36
+    static let windowScrubHoldDuration: CFTimeInterval = 0.35
+    static let windowScrubHoldSlop: CGFloat = 8
+    static let calloutOffset: CGFloat = 12
     static let idleColor = Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255)
     static let currentColor = Color(red: 0, green: 0x82 / 255, blue: 1)
 
@@ -21,11 +29,22 @@ struct SeekFramesBar: View {
     var stripeColor: ((Int) -> Color?)? = nil
     var showsBackdrop: Bool = false
 
+    @State private var scrubState: WindowScrubState?
+
+    private struct WindowScrubState: Equatable {
+        let startY: CGFloat
+        let startWindow: Int
+        var currentY: CGFloat
+    }
+
     var body: some View {
+        let isWindowScrubbing = scrubState != nil
         GeometryReader { proxy in
+            let layout = Self.layout(frameCount: frameCount, currentIndex: currentIndex, height: proxy.size.height)
+            let windowCount = Self.windowCount(frameCount: frameCount, windowSize: layout.windowSize)
             Canvas { context, size in
-                let layout = Self.layout(frameCount: frameCount, currentIndex: currentIndex, height: size.height)
                 let idleCenterX = Self.horizontalPad + Self.idleDiameter / 2
+                let dotOpacity: Double = isWindowScrubbing ? 0.35 : 1.0
 
                 for index in layout.visible {
                     let stickY = Self.stickY(index: index, windowSize: layout.windowSize)
@@ -43,7 +62,7 @@ struct SeekFramesBar: View {
                             width: Self.markWidth,
                             height: Self.markHeight
                         )
-                        context.fill(Path(markRect), with: .color(markColor))
+                        context.fill(Path(markRect), with: .color(markColor.opacity(dotOpacity)))
                     }
 
                     let rect = CGRect(
@@ -60,59 +79,101 @@ struct SeekFramesBar: View {
                     }
                     context.fill(
                         Path(ellipseIn: rect),
-                        with: .color(color)
+                        with: .color(color.opacity(dotOpacity))
                     )
                     let strokeWidth: CGFloat = 1
                     let innerRect = rect.insetBy(dx: strokeWidth / 2, dy: strokeWidth / 2)
                     if innerRect.width > 0, innerRect.height > 0 {
                         context.stroke(
                             Path(ellipseIn: innerRect),
-                            with: .color(.black),
+                            with: .color(.black.opacity(dotOpacity)),
                             lineWidth: strokeWidth
                         )
                     }
                 }
 
+                if windowCount > 1 {
+                    drawMinimap(
+                        context: &context,
+                        size: size,
+                        layout: layout,
+                        windowCount: windowCount,
+                        expanded: isWindowScrubbing
+                    )
+                }
+
                 let firstVisible = layout.visible.first ?? 0
                 let lastVisible = layout.visible.last ?? 0
                 let primaryFill = showsBackdrop ? Color.white : Color.black
-                let secondaryFill = showsBackdrop ? Color.white.opacity(0.85) : Color.black.opacity(0.5)
+                let secondaryFill = showsBackdrop ? Color.white.opacity(0.85) : Color.black.opacity(0.65)
+                let labelBg: Color? = showsBackdrop
+                    ? Color.black.opacity(0.38)
+                    : (windowCount > 1 ? Color(white: 0.96).opacity(0.92) : nil)
+                let minimapCenterX: CGFloat = Self.minimapCenterX
 
-                Self.drawLabel(
-                    "\(currentIndex + 1)",
-                    font: .system(size: 14, weight: .bold),
-                    fill: primaryFill,
-                    shaded: showsBackdrop,
-                    at: CGPoint(x: 5, y: size.height / 2),
-                    anchor: .leading,
-                    bounds: size,
-                    in: &context
-                )
-                Self.drawLabel(
-                    "\(firstVisible + 1)",
-                    font: .system(size: 10),
-                    fill: secondaryFill,
-                    shaded: showsBackdrop,
-                    at: CGPoint(x: 10, y: 10),
-                    anchor: UnitPoint(x: 0, y: 1),
-                    bounds: size,
-                    in: &context
-                )
-                Self.drawLabel(
-                    "\(lastVisible + 1)",
-                    font: .system(size: 10),
-                    fill: secondaryFill,
-                    shaded: showsBackdrop,
-                    at: CGPoint(x: 10, y: size.height - 10),
-                    anchor: UnitPoint(x: 0, y: 0),
-                    bounds: size,
-                    in: &context
-                )
+                if !isWindowScrubbing {
+                    Self.drawLabel(
+                        "\(currentIndex + 1)",
+                        font: .system(size: 14, weight: .bold),
+                        fill: primaryFill,
+                        background: labelBg,
+                        at: CGPoint(x: windowCount > 1 ? minimapCenterX : 5, y: size.height / 2),
+                        anchor: windowCount > 1 ? .center : .leading,
+                        bounds: size,
+                        in: &context
+                    )
+                    Self.drawLabel(
+                        "\(firstVisible + 1)",
+                        font: .system(size: 10),
+                        fill: secondaryFill,
+                        background: labelBg,
+                        at: CGPoint(x: windowCount > 1 ? minimapCenterX : 10, y: 10),
+                        anchor: UnitPoint(x: windowCount > 1 ? 0.5 : 0, y: 1),
+                        bounds: size,
+                        in: &context
+                    )
+                    Self.drawLabel(
+                        "\(lastVisible + 1)",
+                        font: .system(size: 10),
+                        fill: secondaryFill,
+                        background: labelBg,
+                        at: CGPoint(x: windowCount > 1 ? minimapCenterX : 10, y: size.height - 10),
+                        anchor: UnitPoint(x: windowCount > 1 ? 0.5 : 0, y: 0),
+                        bounds: size,
+                        in: &context
+                    )
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if let scrub = scrubState, windowCount > 1 {
+                    GeometryReader { _ in
+                        WindowScrubCallout(
+                            visible: layout.visible,
+                            frameCount: frameCount
+                        )
+                        .fixedSize()
+                        .position(
+                            x: -54,
+                            y: min(max(scrub.currentY, 22), max(proxy.size.height - 22, 22))
+                        )
+                    }
+                    .allowsHitTesting(false)
+                }
             }
             .overlay {
                 FramesBarTouchOverlay(
+                    canEnterWindowScrub: windowCount > 1,
                     onSelectY: { selectNearest(atY: $0, height: proxy.size.height) },
-                    onDoubleTap: onDoubleTap
+                    onDoubleTap: onDoubleTap,
+                    onBeginWindowScrub: { y in
+                        beginWindowScrub(atY: y, height: proxy.size.height)
+                    },
+                    onUpdateWindowScrub: { y in
+                        updateWindowScrub(atY: y, height: proxy.size.height)
+                    },
+                    onEndWindowScrub: {
+                        scrubState = nil
+                    }
                 )
             }
             .overlay {
@@ -130,6 +191,58 @@ struct SeekFramesBar: View {
         .background(Color.clear)
     }
 
+    private func drawMinimap(
+        context: inout GraphicsContext,
+        size: CGSize,
+        layout: (windowSize: Int, visible: Range<Int>),
+        windowCount: Int,
+        expanded: Bool
+    ) {
+        let trackTop = Self.minimapVerticalInset
+        let trackHeight = max(size.height - 2 * Self.minimapVerticalInset, 1)
+        let trackWidth = expanded ? Self.minimapScrubWidth : Self.minimapIdleWidth
+        let trackX: CGFloat = Self.minimapCenterX - trackWidth / 2
+        let trackRect = CGRect(x: trackX, y: trackTop, width: trackWidth, height: trackHeight)
+        let trackPath = Path(trackRect)
+
+        context.fill(
+            trackPath,
+            with: .color(Color.black.opacity(expanded ? 0.52 : 0.24))
+        )
+
+        let windowSlotH = trackHeight / CGFloat(windowCount)
+        let totalSlots = max(windowCount * layout.windowSize, 1)
+
+        if expanded, frameCount >= 1 {
+            var spanContext = context
+            spanContext.clip(to: trackPath)
+            let bandH = max(trackHeight / CGFloat(totalSlots), 1)
+            for idx in 0..<frameCount {
+                let tint = stickStyle?(idx).color ?? stripeColor?(idx)
+                guard let tint else { continue }
+                let y = trackTop + (CGFloat(idx) / CGFloat(totalSlots)) * trackHeight
+                let bandRect = CGRect(x: trackX, y: y, width: trackWidth, height: ceil(bandH))
+                spanContext.fill(Path(bandRect), with: .color(tint.opacity(0.85)))
+            }
+
+            for w in 1..<windowCount {
+                let y = trackTop + CGFloat(w) * windowSlotH
+                let tickRect = CGRect(x: trackX, y: y - 0.5, width: trackWidth, height: 1)
+                spanContext.fill(Path(tickRect), with: .color(Color.white.opacity(0.45)))
+            }
+        }
+
+        let currentWindow = min(max(currentIndex / max(layout.windowSize, 1), 0), windowCount - 1)
+        let thumbY = trackTop + CGFloat(currentWindow) * windowSlotH
+        let thumbRect = CGRect(x: trackX, y: thumbY, width: trackWidth, height: windowSlotH)
+        let thumbPath = Path(thumbRect)
+
+        context.fill(
+            thumbPath,
+            with: .color(expanded ? Self.currentColor : Self.currentColor.opacity(0.85))
+        )
+    }
+
     private func selectNearest(atY y: CGFloat, height: CGFloat) {
         let layout = Self.layout(frameCount: frameCount, currentIndex: currentIndex, height: height)
         if let nearest = Self.nearestIndex(atY: y, visible: layout.visible, windowSize: layout.windowSize) {
@@ -137,11 +250,45 @@ struct SeekFramesBar: View {
         }
     }
 
+    private func beginWindowScrub(atY y: CGFloat, height: CGFloat) {
+        let layout = Self.layout(frameCount: frameCount, currentIndex: currentIndex, height: height)
+        let windowCount = Self.windowCount(frameCount: frameCount, windowSize: layout.windowSize)
+        guard windowCount > 1 else { return }
+        let startWindow = min(max(currentIndex / layout.windowSize, 0), windowCount - 1)
+        scrubState = WindowScrubState(startY: y, startWindow: startWindow, currentY: y)
+    }
+
+    /// Returns `true` when the active window index changed so the caller can fire selection haptics.
+    private func updateWindowScrub(atY y: CGFloat, height: CGFloat) -> Bool {
+        guard var scrub = scrubState else { return false }
+        scrub.currentY = y
+        scrubState = scrub
+
+        let layout = Self.layout(frameCount: frameCount, currentIndex: currentIndex, height: height)
+        let windowCount = Self.windowCount(frameCount: frameCount, windowSize: layout.windowSize)
+        guard windowCount > 1 else { return false }
+
+        let oldWindow = currentIndex / layout.windowSize
+        let targetWindow = Self.scrubbedWindowIndex(
+            atY: y,
+            startY: scrub.startY,
+            startWindow: scrub.startWindow,
+            windowCount: windowCount,
+            height: height
+        )
+        let offsetInWindow = currentIndex % layout.windowSize
+        let targetFrame = min(targetWindow * layout.windowSize + offsetInWindow, frameCount - 1)
+        if currentIndex != targetFrame {
+            currentIndex = targetFrame
+        }
+        return targetWindow != oldWindow
+    }
+
     private static func drawLabel(
         _ string: String,
         font: Font,
         fill: Color,
-        shaded: Bool,
+        background: Color?,
         at point: CGPoint,
         anchor: UnitPoint,
         bounds: CGSize,
@@ -149,7 +296,7 @@ struct SeekFramesBar: View {
     ) {
         let resolved = context.resolve(Text(string).font(font).foregroundColor(fill))
         let textSize = resolved.measure(in: CGSize(width: 200, height: 100))
-        let padX: CGFloat = 5
+        let padX: CGFloat = 4
         let padY: CGFloat = 2
         let pillW = max(textSize.width + padX * 2, textSize.height + padY * 2)
         let pillH = textSize.height + padY * 2
@@ -171,7 +318,7 @@ struct SeekFramesBar: View {
             y: point.y + (clampedCenter.y - rawCenter.y)
         )
 
-        if shaded {
+        if let background {
             let pillRect = CGRect(
                 x: clampedCenter.x - pillW / 2,
                 y: clampedCenter.y - pillH / 2,
@@ -179,19 +326,57 @@ struct SeekFramesBar: View {
                 height: pillH
             )
             context.fill(
-                Path(roundedRect: pillRect, cornerRadius: pillH / 2),
-                with: .color(Color.black.opacity(0.38))
+                Path(pillRect),
+                with: .color(background)
             )
         }
         context.draw(resolved, at: adjustedPoint, anchor: anchor)
     }
 
     static var horizontalPad: CGFloat {
-        (barWidth - idleDiameter) / 2
+        dotCenterX - idleDiameter / 2
     }
 
     static func windowSize(height: CGFloat) -> Int {
         max(Int((height - 2 * verticalPad) / framesDistance), 1)
+    }
+
+    static func windowCount(frameCount: Int, windowSize: Int) -> Int {
+        guard frameCount >= 1 else { return 0 }
+        let windowSize = max(windowSize, 1)
+        return (frameCount + windowSize - 1) / windowSize
+    }
+
+    /// Relative-anchored window mapping so entering window-scrub mode at `startY`
+    /// never teleports away from `startWindow` before the finger moves, while still
+    /// reaching window `0` at the top edge and `windowCount - 1` at the bottom edge.
+    static func scrubbedWindowIndex(
+        atY y: CGFloat,
+        startY: CGFloat,
+        startWindow: Int,
+        windowCount: Int,
+        height: CGFloat
+    ) -> Int {
+        guard windowCount > 1 else { return 0 }
+        let clampedStartWindow = min(max(startWindow, 0), windowCount - 1)
+        let topEdge = verticalPad + 8
+        let bottomEdge = max(height - verticalPad - 8, topEdge + 1)
+        let anchorY = min(max(startY, topEdge), bottomEdge)
+        let clampedY = min(max(y, topEdge), bottomEdge)
+
+        let rawWindow: CGFloat
+        if abs(clampedY - anchorY) < 1 {
+            rawWindow = CGFloat(clampedStartWindow)
+        } else if clampedY < anchorY {
+            let spanUp = max(anchorY - topEdge, 1)
+            let fractionUp = (anchorY - clampedY) / spanUp
+            rawWindow = CGFloat(clampedStartWindow) * (1 - fractionUp)
+        } else {
+            let spanDown = max(bottomEdge - anchorY, 1)
+            let fractionDown = (clampedY - anchorY) / spanDown
+            rawWindow = CGFloat(clampedStartWindow) + fractionDown * CGFloat(windowCount - 1 - clampedStartWindow)
+        }
+        return min(max(Int(rawWindow.rounded()), 0), windowCount - 1)
     }
 
     static func stickY(index: Int, windowSize: Int) -> CGFloat {
@@ -292,9 +477,37 @@ private struct FrameInsertFlash: View {
     }
 }
 
+private struct WindowScrubCallout: View {
+    let visible: Range<Int>
+    let frameCount: Int
+
+    var body: some View {
+        let first = (visible.first ?? 0) + 1
+        let last = (visible.last ?? 0) + 1
+        Text("\(first)–\(last) / \(frameCount)")
+            .font(.system(size: 13, weight: .bold))
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                Rectangle()
+                    .fill(Color.black.opacity(0.84))
+                    .overlay(
+                        Rectangle()
+                            .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                    )
+            )
+    }
+}
+
 private struct FramesBarTouchOverlay: UIViewRepresentable {
+    var canEnterWindowScrub: Bool
     var onSelectY: (CGFloat) -> Void
     var onDoubleTap: () -> Void
+    var onBeginWindowScrub: (CGFloat) -> Void
+    var onUpdateWindowScrub: (CGFloat) -> Bool
+    var onEndWindowScrub: () -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -313,37 +526,109 @@ private struct FramesBarTouchOverlay: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.canEnterWindowScrub = canEnterWindowScrub
         context.coordinator.onSelectY = onSelectY
         context.coordinator.onDoubleTap = onDoubleTap
+        context.coordinator.onBeginWindowScrub = onBeginWindowScrub
+        context.coordinator.onUpdateWindowScrub = onUpdateWindowScrub
+        context.coordinator.onEndWindowScrub = onEndWindowScrub
     }
 
     final class Coordinator: NSObject {
+        var canEnterWindowScrub = false
         var onSelectY: (CGFloat) -> Void = { _ in }
         var onDoubleTap: () -> Void = {}
+        var onBeginWindowScrub: (CGFloat) -> Void = { _ in }
+        var onUpdateWindowScrub: (CGFloat) -> Bool = { _ in false }
+        var onEndWindowScrub: () -> Void = {}
+
         private var startY: CGFloat = 0
+        private var currentY: CGFloat = 0
         private var lastTapTime: TimeInterval = 0
+        private var holdTimer: DispatchSourceTimer?
+        private var isWindowScrubbing = false
+
+        private let entryHaptic = UIImpactFeedbackGenerator(style: .heavy)
+        private let selectionHaptic = UISelectionFeedbackGenerator()
+        private let exitHaptic = UIImpactFeedbackGenerator(style: .light)
 
         @objc func handlePress(_ gesture: UILongPressGestureRecognizer) {
             let y = gesture.location(in: gesture.view).y
+            currentY = y
             switch gesture.state {
             case .began:
                 startY = y
+                isWindowScrubbing = false
                 onSelectY(y)
+                scheduleHoldTimerIfEligible()
             case .changed:
-                onSelectY(y)
-            case .ended:
-                let now = CACurrentMediaTime()
-                if abs(y - startY) < 12, now - lastTapTime < 0.35 {
-                    lastTapTime = 0
-                    onDoubleTap()
-                } else if abs(y - startY) < 12 {
-                    lastTapTime = now
+                if isWindowScrubbing {
+                    if onUpdateWindowScrub(y) {
+                        selectionHaptic.selectionChanged()
+                        selectionHaptic.prepare()
+                    }
                 } else {
+                    if abs(y - startY) >= SeekFramesBar.windowScrubHoldSlop {
+                        cancelHoldTimer()
+                    }
+                    onSelectY(y)
+                }
+            case .ended:
+                cancelHoldTimer()
+                if isWindowScrubbing {
+                    isWindowScrubbing = false
                     lastTapTime = 0
+                    exitHaptic.impactOccurred(intensity: 0.6)
+                    onEndWindowScrub()
+                } else {
+                    let now = CACurrentMediaTime()
+                    if abs(y - startY) < 12, now - lastTapTime < 0.35 {
+                        lastTapTime = 0
+                        onDoubleTap()
+                    } else if abs(y - startY) < 12 {
+                        lastTapTime = now
+                    } else {
+                        lastTapTime = 0
+                    }
                 }
             default:
+                cancelHoldTimer()
+                if isWindowScrubbing {
+                    isWindowScrubbing = false
+                    onEndWindowScrub()
+                }
                 lastTapTime = 0
             }
+        }
+
+        private func scheduleHoldTimerIfEligible() {
+            cancelHoldTimer()
+            guard canEnterWindowScrub else { return }
+            entryHaptic.prepare()
+            selectionHaptic.prepare()
+            exitHaptic.prepare()
+
+            let timer = DispatchSource.makeTimerSource(queue: .main)
+            timer.schedule(deadline: .now() + SeekFramesBar.windowScrubHoldDuration)
+            timer.setEventHandler { [weak self] in
+                guard let self else { return }
+                self.cancelHoldTimer()
+                guard abs(self.currentY - self.startY) < SeekFramesBar.windowScrubHoldSlop else {
+                    return
+                }
+                self.isWindowScrubbing = true
+                self.lastTapTime = 0
+                self.entryHaptic.impactOccurred(intensity: 0.9)
+                self.selectionHaptic.prepare()
+                self.onBeginWindowScrub(self.currentY)
+            }
+            holdTimer = timer
+            timer.resume()
+        }
+
+        private func cancelHoldTimer() {
+            holdTimer?.cancel()
+            holdTimer = nil
         }
     }
 }
