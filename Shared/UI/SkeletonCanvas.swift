@@ -726,7 +726,7 @@ struct SkeletonCanvas: View {
         }
     }
 
-    private static func boneColor(_ point: StickmanPoint) -> Color {
+    static func boneColor(_ point: StickmanPoint) -> Color {
         if point.fixed {
             return boneInvisible
         }

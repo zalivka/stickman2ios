@@ -250,7 +250,8 @@ enum FrameRasterizer {
         )
     }
 
-    private static func drawUnit(_ drawn: StickmanUnit, assets: UnitAssets, context: CGContext) {
+    /// The supplied context must also be the current UIKit drawing context.
+    static func drawUnit(_ drawn: StickmanUnit, assets: UnitAssets, context: CGContext) {
         context.saveGState()
         switch drawn.unitType {
         case .bubble:

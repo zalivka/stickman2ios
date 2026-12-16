@@ -1,4 +1,3 @@
-import AVFoundation
 import StoreKit
 import SwiftUI
 import UIKit
@@ -226,43 +225,4 @@ private struct RiderPreview: UIViewRepresentable {
         view.setPlaying(false)
     }
 
-    final class RiderView: UIView {
-        private let video = AVPlayerLayer()
-        private var looper: AVPlayerLooper?
-
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            guard let poster = UIImage(named: "cucumber_ride") else {
-                fatalError("Missing cucumber_ride.png")
-            }
-            layer.contents = poster.cgImage
-            layer.contentsGravity = .resizeAspect
-            layer.addSublayer(video)
-        }
-
-        required init?(coder: NSCoder) { fatalError("Use init(frame:)") }
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            video.frame = bounds
-        }
-
-        func setPlaying(_ playing: Bool) {
-            guard playing else {
-                video.player?.pause()
-                video.player = nil
-                looper = nil
-                return
-            }
-            guard video.player == nil else { return }
-            guard let url = Bundle.main.url(forResource: "cucumber_ride", withExtension: "mp4") else {
-                fatalError("Missing cucumber_ride.mp4")
-            }
-            let player = AVQueuePlayer()
-            player.isMuted = true
-            looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
-            video.player = player
-            player.play()
-        }
-    }
 }
