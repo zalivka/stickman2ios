@@ -250,9 +250,12 @@ struct SkeletonCanvas: View {
     var canMutateBackground: Bool = true
     /// Finger count on the background. The screen copies the held move when this is non-zero.
     var onBackgroundTouchCount: ((Int) -> Void)? = nil
+    /// Reports whether the drawn scene/background extends into the trailing `SeekFramesBar.barWidth` region.
+    var onTrailingChromeOverlapChange: ((Bool) -> Void)? = nil
     @State private var layout: SkeletonLayout?
     @State private var layoutSize: CGSize = .zero
     @State private var fitScale: CGFloat = 1
+    @State private var lastReportedOverlap: Bool?
     @State private var touchScreen: CGPoint?
     @State private var dragRef = DragRef()
     @State private var boneCreateStartId: Int?
@@ -427,15 +430,30 @@ struct SkeletonCanvas: View {
             .onAppear {
                 editSession?.canvasOrigin = proxy.frame(in: .global).origin
                 freezeLayout(in: proxy.size)
+                reportTrailingChromeOverlap(in: proxy.size)
             }
             .onChange(of: proxy.size) { _, newSize in
                 editSession?.canvasOrigin = proxy.frame(in: .global).origin
                 freezeLayout(in: newSize)
+                reportTrailingChromeOverlap(in: newSize)
+            }
+            .onChange(of: bgMove) { _, _ in
+                reportTrailingChromeOverlap(in: proxy.size)
+            }
+            .onChange(of: cameraMove) { _, _ in
+                reportTrailingChromeOverlap(in: proxy.size)
+            }
+            .onChange(of: bgName) { _, _ in
+                reportTrailingChromeOverlap(in: proxy.size)
+            }
+            .onChange(of: backgroundRevision) { _, _ in
+                reportTrailingChromeOverlap(in: proxy.size)
             }
             .onChange(of: currentIndex) { _, _ in
                 if dragRef.nodeId == nil && dragRef.handler == nil {
                     endTouch()
                 }
+                reportTrailingChromeOverlap(in: proxy.size)
             }
             .onChange(of: capturedUnitName.wrappedValue) { _, name in
                 if name == nil, dragRef.nodeId != nil || dragRef.handler != nil {
@@ -1069,6 +1087,7 @@ struct SkeletonCanvas: View {
         )
         layout = next
         editSession?.layout = next
+        reportTrailingChromeOverlap(in: layoutSize)
     }
 
     private func handlePinchPan(dx: CGFloat, dy: CGFloat) {
@@ -1076,6 +1095,57 @@ struct SkeletonCanvas: View {
         let next = current.panned(dx: dx, dy: dy)
         layout = next
         editSession?.layout = next
+        reportTrailingChromeOverlap(in: layoutSize)
+    }
+
+    private func reportTrailingChromeOverlap(in size: CGSize) {
+        guard let onTrailingChromeOverlapChange, size.width >= 1, size.height >= 1 else {
+            return
+        }
+        let current = resolvedLayout(size: size)
+        let overlaps = computeTrailingChromeOverlap(in: size, layout: current)
+        if overlaps != lastReportedOverlap {
+            lastReportedOverlap = overlaps
+            onTrailingChromeOverlapChange(overlaps)
+        }
+    }
+
+    private func computeTrailingChromeOverlap(in size: CGSize, layout: SkeletonLayout) -> Bool {
+        let barZone = CGRect(
+            x: max(size.width - SeekFramesBar.barWidth, 0),
+            y: 0,
+            width: SeekFramesBar.barWidth,
+            height: size.height
+        )
+        let sceneRect = sceneScreenRect(layout: layout)
+        var baseTransform = CGAffineTransform(translationX: sceneRect.minX, y: sceneRect.minY)
+            .scaledBy(x: layout.scale, y: layout.scale)
+
+        if mode == .camera {
+            baseTransform = cameraMove.toTransform().concatenating(baseTransform)
+        }
+
+        let sceneBoxInScreen = CGRect(x: 0, y: 0, width: sceneWidth, height: sceneHeight)
+            .applying(baseTransform)
+        if sceneBoxInScreen.intersects(barZone) {
+            return true
+        }
+
+        if let name = bgName,
+           name.hasPrefix("usermade:"),
+           let backgrounds,
+           let image = backgrounds.image(for: name) {
+            let sampleScale = backgrounds.sampleScale(for: name)
+            let bgW = CGFloat(image.width) * sampleScale
+            let bgH = CGFloat(image.height) * sampleScale
+            let bgTransform = bgMove.toTransform().concatenating(baseTransform)
+            let bgBoxInScreen = CGRect(x: 0, y: 0, width: bgW, height: bgH)
+                .applying(bgTransform)
+            if bgBoxInScreen.intersects(barZone) {
+                return true
+            }
+        }
+        return false
     }
 
     private func sceneScreenRect(layout: SkeletonLayout) -> CGRect {
@@ -1486,6 +1556,7 @@ struct SkeletonCanvas: View {
         layout = next
         editSession?.layout = next
         dragRef.lastScreen = location
+        reportTrailingChromeOverlap(in: layoutSize)
     }
 
     private func handleEmptyDoubleTap(at location: CGPoint, size: CGSize) {

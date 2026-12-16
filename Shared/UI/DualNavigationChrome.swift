@@ -14,7 +14,9 @@ struct DualNavigationChrome: View {
     var onHoldCopy: ((_ sourceIndex: Int, _ destIndex: Int) -> Void)? = nil
     var flashToken: Int = 0
     var stickStyle: ((Int) -> (color: Color?, scale: CGFloat))? = nil
+    var stripeColor: ((Int) -> Color?)? = nil
     var rangeTickColor: ((Int) -> Color)? = nil
+    var showsBackdrop: Bool = false
     /// Android tutorial `MainEditor.onNextFramePressed` → `InEditor.onNextFrame`: Next moved onto an existing frame.
     var onNextAdvanced: (() -> Void)? = nil
     /// Tutorial hint hole on the Next button.
@@ -72,7 +74,9 @@ struct DualNavigationChrome: View {
                 onDoubleTap: enterRange,
                 flashToken: flashToken,
                 pageWindow: pageWindow,
-                stickStyle: stickStyle
+                stickStyle: stickStyle,
+                stripeColor: stripeColor,
+                showsBackdrop: showsBackdrop
             )
             .frame(maxHeight: .infinity)
 

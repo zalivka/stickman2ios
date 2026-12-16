@@ -50,150 +50,191 @@ struct MainPanel: View {
     @State private var undoFlashToken = 0
     @State private var undoFlashing = false
 
+    private var buttonCount: Int {
+        var count = 1 // PLAY
+        if onMenu != nil { count += 1 }
+        if onEffects != nil { count += 1 }
+        if onCameraEffects != nil { count += 1 }
+        if onDraw != nil { count += 1 }
+        if onInsert != nil { count += 1 }
+        if onAdd != nil { count += 1 }
+        if onEditUnit != nil { count += 1 }
+        if onEditFrame != nil {
+            count += 2 // EDIT FRAME + inline UNDO
+        } else if onUndo != nil {
+            count += 1
+        }
+        if onTween != nil { count += 1 }
+        if onReset != nil { count += 1 }
+        return count
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            if let onMenu {
-                Button(action: onMenu) {
-                    Image(decorative: Self.navIcon, scale: UIScreen.main.scale)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 36, height: 36)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                        .background(
-                            menuActivated ? Color(white: 0.22) : Color.clear,
-                            ignoresSafeAreaEdges: []
-                        )
-                        .contentShape(Rectangle())
+        GeometryReader { proxy in
+            let count = max(buttonCount, 1)
+            let standardCellHeight: CGFloat = 65
+            let fitsStandard = proxy.size.height >= CGFloat(count) * standardCellHeight
+            let forcedHeight: CGFloat? = fitsStandard ? nil : (proxy.size.height / CGFloat(count))
+            VStack(spacing: 0) {
+                topButtons(forcedHeight: forcedHeight)
+                if fitsStandard {
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Menu")
-                .accessibilityIdentifier("menu_button")
-                .opacity(onlyPlay ? 0 : 1)
-                .allowsHitTesting(!onlyPlay)
+                if onEditFrame == nil, let onUndo {
+                    undoButton(action: onUndo, forcedHeight: forcedHeight)
+                }
             }
-            chromeButton(
-                icon: Self.playIcon,
-                title: "PLAY",
-                color: Self.play,
-                activated: false,
-                enabled: playEnabled,
-                isPlay: true,
-                action: onPlay
-            )
-            .tutorialHole(spotlightsPlay)
-            if let onEffects {
-                chromeButton(
-                    icon: effectsActivated ? Self.musicIconSel : Self.musicIcon,
-                    title: "EFFECTS",
-                    color: effectsActivated ? .white : Self.effects,
-                    activated: effectsActivated,
-                    activatedFill: Self.effects,
-                    action: onEffects
-                )
-            }
-            if let onCameraEffects {
-                chromeButton(
-                    icon: cameraEffectsActivated ? Self.cameraEffectsIconSel : Self.cameraEffectsIcon,
-                    title: "EFFECTS",
-                    color: cameraEffectsActivated ? .white : Self.cameraEffects,
-                    activated: cameraEffectsActivated,
-                    activatedFill: Self.cameraEffects,
-                    action: onCameraEffects
-                )
-            }
-            if let onDraw {
-                chromeButton(
-                    icon: Self.drawIcon,
-                    title: "DRAW",
-                    color: Self.draw,
-                    activated: false,
-                    action: onDraw
-                )
-            }
-            if let onInsert {
-                chromeButton(
-                    icon: insertActivated ? Self.insertIconSel : Self.insertIcon,
-                    title: "INSERT",
-                    color: insertActivated ? .white : Self.insert,
-                    activated: insertActivated,
-                    action: onInsert
-                )
-            }
-            if let onAdd {
-                chromeButton(
-                    icon: Self.insertIcon,
-                    title: "ADD",
-                    color: Self.insert,
-                    activated: false,
-                    action: onAdd
-                )
-            }
-            if let onEditUnit {
-                chromeButton(
-                    icon: editUnitActivated ? Self.propsIconSel : Self.propsIcon,
-                    title: "EDIT UNIT",
-                    color: editUnitActivated ? .white : Self.editUnit,
-                    activated: editUnitActivated,
-                    activatedFill: Self.editUnitActive,
-                    action: onEditUnit
-                )
-            }
-            if let onEditFrame {
-                chromeButton(
-                    icon: editFrameActivated ? Self.frameIconSel : Self.frameIcon,
-                    title: "EDIT FRAME",
-                    color: editFrameActivated ? .white : Self.editFrame,
-                    activated: editFrameActivated,
-                    activatedFill: Self.editFrame,
-                    action: onEditFrame
-                )
-                chromeButton(
-                    icon: Self.undoIcon,
-                    title: "UNDO",
-                    color: undoFlashing ? .black : Self.undo,
-                    activated: undoFlashing,
-                    enabled: undoEnabled,
-                    activatedFill: .white,
-                    action: { tapUndo(onUndo ?? {}) }
-                )
-            }
-            if let onTween {
-                chromeButton(
-                    icon: Self.tweenIcon,
-                    title: "TWEEN",
-                    color: Self.tween,
-                    activated: false,
-                    enabled: tweenEnabled,
-                    action: onTween
-                )
-            }
-            if let onReset {
-                chromeButton(
-                    icon: Self.resetIcon,
-                    title: "RESET",
-                    color: Self.reset,
-                    activated: false,
-                    action: onReset
-                )
-            }
-            Spacer(minLength: 0)
-            if onEditFrame == nil, let onUndo {
-                chromeButton(
-                    icon: Self.undoIcon,
-                    title: "UNDO",
-                    color: undoFlashing ? .black : Self.undo,
-                    activated: undoFlashing,
-                    enabled: undoEnabled,
-                    activatedFill: .white,
-                    action: { tapUndo(onUndo) }
-                )
-            }
+            .frame(width: Self.width, height: proxy.size.height)
         }
         .frame(width: Self.width)
         .frame(maxHeight: .infinity)
         .background(Self.pane, ignoresSafeAreaEdges: [])
         .paddingLeadingIsland(background: Self.pane)
+    }
+
+    @ViewBuilder
+    private func topButtons(forcedHeight: CGFloat?) -> some View {
+        if let onMenu {
+            let iconSize: CGFloat = forcedHeight.map { min(36, max(28, $0 - 12)) } ?? 36
+            Button(action: onMenu) {
+                Image(decorative: Self.navIcon, scale: UIScreen.main.scale)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: iconSize, height: iconSize)
+                    .frame(maxWidth: .infinity, maxHeight: forcedHeight)
+                    .padding(.vertical, forcedHeight == nil ? 6 : 0)
+                    .background(
+                        menuActivated ? Color(white: 0.22) : Color.clear,
+                        ignoresSafeAreaEdges: []
+                    )
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Menu")
+            .accessibilityIdentifier("menu_button")
+            .opacity(onlyPlay ? 0 : 1)
+            .allowsHitTesting(!onlyPlay)
+        }
+        chromeButton(
+            icon: Self.playIcon,
+            title: "PLAY",
+            color: Self.play,
+            activated: false,
+            enabled: playEnabled,
+            isPlay: true,
+            forcedHeight: forcedHeight,
+            action: onPlay
+        )
+        .tutorialHole(spotlightsPlay)
+        if let onEffects {
+            chromeButton(
+                icon: effectsActivated ? Self.musicIconSel : Self.musicIcon,
+                title: "EFFECTS",
+                color: effectsActivated ? .white : Self.effects,
+                activated: effectsActivated,
+                activatedFill: Self.effects,
+                forcedHeight: forcedHeight,
+                action: onEffects
+            )
+        }
+        if let onCameraEffects {
+            chromeButton(
+                icon: cameraEffectsActivated ? Self.cameraEffectsIconSel : Self.cameraEffectsIcon,
+                title: "EFFECTS",
+                color: cameraEffectsActivated ? .white : Self.cameraEffects,
+                activated: cameraEffectsActivated,
+                activatedFill: Self.cameraEffects,
+                forcedHeight: forcedHeight,
+                action: onCameraEffects
+            )
+        }
+        if let onDraw {
+            chromeButton(
+                icon: Self.drawIcon,
+                title: "DRAW",
+                color: Self.draw,
+                activated: false,
+                forcedHeight: forcedHeight,
+                action: onDraw
+            )
+        }
+        if let onInsert {
+            chromeButton(
+                icon: insertActivated ? Self.insertIconSel : Self.insertIcon,
+                title: "INSERT",
+                color: insertActivated ? .white : Self.insert,
+                activated: insertActivated,
+                forcedHeight: forcedHeight,
+                action: onInsert
+            )
+        }
+        if let onAdd {
+            chromeButton(
+                icon: Self.insertIcon,
+                title: "ADD",
+                color: Self.insert,
+                activated: false,
+                forcedHeight: forcedHeight,
+                action: onAdd
+            )
+        }
+        if let onEditUnit {
+            chromeButton(
+                icon: editUnitActivated ? Self.propsIconSel : Self.propsIcon,
+                title: "EDIT UNIT",
+                color: editUnitActivated ? .white : Self.editUnit,
+                activated: editUnitActivated,
+                activatedFill: Self.editUnitActive,
+                forcedHeight: forcedHeight,
+                action: onEditUnit
+            )
+        }
+        if let onEditFrame {
+            chromeButton(
+                icon: editFrameActivated ? Self.frameIconSel : Self.frameIcon,
+                title: "EDIT FRAME",
+                color: editFrameActivated ? .white : Self.editFrame,
+                activated: editFrameActivated,
+                activatedFill: Self.editFrame,
+                forcedHeight: forcedHeight,
+                action: onEditFrame
+            )
+            undoButton(action: onUndo ?? {}, forcedHeight: forcedHeight)
+        }
+        if let onTween {
+            chromeButton(
+                icon: Self.tweenIcon,
+                title: "TWEEN",
+                color: Self.tween,
+                activated: false,
+                enabled: tweenEnabled,
+                forcedHeight: forcedHeight,
+                action: onTween
+            )
+        }
+        if let onReset {
+            chromeButton(
+                icon: Self.resetIcon,
+                title: "RESET",
+                color: Self.reset,
+                activated: false,
+                forcedHeight: forcedHeight,
+                action: onReset
+            )
+        }
+    }
+
+    private func undoButton(action: @escaping () -> Void, forcedHeight: CGFloat?) -> some View {
+        chromeButton(
+            icon: Self.undoIcon,
+            title: "UNDO",
+            color: undoFlashing ? .black : Self.undo,
+            activated: undoFlashing,
+            enabled: undoEnabled,
+            activatedFill: .white,
+            forcedHeight: forcedHeight,
+            action: { tapUndo(action) }
+        )
     }
 
     private func tapUndo(_ action: @escaping () -> Void) {
@@ -218,21 +259,24 @@ struct MainPanel: View {
         enabled: Bool = true,
         activatedFill: Color = insertActive,
         isPlay: Bool = false,
+        forcedHeight: CGFloat? = nil,
         action: @escaping () -> Void
     ) -> some View {
         let hidden = (onlyPlay && !isPlay) || (isPlay && !showsPlay)
+        let iconSize: CGFloat = forcedHeight.map { min(36, max(26, $0 - 25)) } ?? 36
+        let spacing: CGFloat = forcedHeight != nil ? 3 : 4
         return Button(action: action) {
-            VStack(spacing: 4) {
+            VStack(spacing: spacing) {
                 Image(decorative: icon, scale: UIScreen.main.scale)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 36, height: 36)
+                    .frame(width: iconSize, height: iconSize)
                 Text(title)
                     .font(.system(size: 12, weight: .regular))
                     .foregroundStyle(color)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, maxHeight: forcedHeight)
+            .padding(.vertical, forcedHeight == nil ? 5 : 0)
             .background(
                 activated ? activatedFill : Color.clear,
                 ignoresSafeAreaEdges: []

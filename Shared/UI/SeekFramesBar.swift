@@ -7,6 +7,8 @@ struct SeekFramesBar: View {
     static let verticalPad: CGFloat = 5
     static let idleDiameter: CGFloat = 8
     static let currentDiameter: CGFloat = 13
+    static let markWidth: CGFloat = 6
+    static let markHeight: CGFloat = 12
     static let idleColor = Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255)
     static let currentColor = Color(red: 0, green: 0x82 / 255, blue: 1)
 
@@ -16,11 +18,14 @@ struct SeekFramesBar: View {
     var flashToken: Int = 0
     var pageWindow: SeekFramesPageWindow? = nil
     var stickStyle: ((Int) -> (color: Color?, scale: CGFloat))? = nil
+    var stripeColor: ((Int) -> Color?)? = nil
+    var showsBackdrop: Bool = false
 
     var body: some View {
         GeometryReader { proxy in
             Canvas { context, size in
                 let layout = Self.layout(frameCount: frameCount, currentIndex: currentIndex, height: size.height)
+                let idleCenterX = Self.horizontalPad + Self.idleDiameter / 2
 
                 for index in layout.visible {
                     let stickY = Self.stickY(index: index, windowSize: layout.windowSize)
@@ -29,8 +34,18 @@ struct SeekFramesBar: View {
                     let requestedScale = style?.scale ?? 1
                     let scale = isCurrent && requestedScale > 1 ? 1 : requestedScale
                     let diameter = (isCurrent ? Self.currentDiameter : Self.idleDiameter) * scale
-                    let idleCenterX = Self.horizontalPad + Self.idleDiameter / 2
                     let idleCenterY = stickY + Self.idleDiameter / 2
+
+                    if let markColor = stripeColor?(index) {
+                        let markRect = CGRect(
+                            x: size.width - Self.markWidth,
+                            y: idleCenterY - Self.markHeight / 2,
+                            width: Self.markWidth,
+                            height: Self.markHeight
+                        )
+                        context.fill(Path(markRect), with: .color(markColor))
+                    }
+
                     let rect = CGRect(
                         x: idleCenterX - diameter / 2,
                         y: idleCenterY - diameter / 2,
@@ -47,31 +62,51 @@ struct SeekFramesBar: View {
                         Path(ellipseIn: rect),
                         with: .color(color)
                     )
+                    let strokeWidth: CGFloat = 1
+                    let innerRect = rect.insetBy(dx: strokeWidth / 2, dy: strokeWidth / 2)
+                    if innerRect.width > 0, innerRect.height > 0 {
+                        context.stroke(
+                            Path(ellipseIn: innerRect),
+                            with: .color(.black),
+                            lineWidth: strokeWidth
+                        )
+                    }
                 }
 
                 let firstVisible = layout.visible.first ?? 0
                 let lastVisible = layout.visible.last ?? 0
+                let primaryFill = showsBackdrop ? Color.white : Color.black
+                let secondaryFill = showsBackdrop ? Color.white.opacity(0.85) : Color.black.opacity(0.5)
 
-                context.draw(
-                    Text("\(currentIndex + 1)")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(.black),
+                Self.drawLabel(
+                    "\(currentIndex + 1)",
+                    font: .system(size: 14, weight: .bold),
+                    fill: primaryFill,
+                    shaded: showsBackdrop,
                     at: CGPoint(x: 5, y: size.height / 2),
-                    anchor: .leading
+                    anchor: .leading,
+                    bounds: size,
+                    in: &context
                 )
-                context.draw(
-                    Text("\(firstVisible + 1)")
-                        .font(.system(size: 10))
-                        .foregroundColor(.black.opacity(0.5)),
+                Self.drawLabel(
+                    "\(firstVisible + 1)",
+                    font: .system(size: 10),
+                    fill: secondaryFill,
+                    shaded: showsBackdrop,
                     at: CGPoint(x: 10, y: 10),
-                    anchor: UnitPoint(x: 0, y: 1)
+                    anchor: UnitPoint(x: 0, y: 1),
+                    bounds: size,
+                    in: &context
                 )
-                context.draw(
-                    Text("\(lastVisible + 1)")
-                        .font(.system(size: 10))
-                        .foregroundColor(.black.opacity(0.5)),
+                Self.drawLabel(
+                    "\(lastVisible + 1)",
+                    font: .system(size: 10),
+                    fill: secondaryFill,
+                    shaded: showsBackdrop,
                     at: CGPoint(x: 10, y: size.height - 10),
-                    anchor: UnitPoint(x: 0, y: 0)
+                    anchor: UnitPoint(x: 0, y: 0),
+                    bounds: size,
+                    in: &context
                 )
             }
             .overlay {
@@ -100,6 +135,55 @@ struct SeekFramesBar: View {
         if let nearest = Self.nearestIndex(atY: y, visible: layout.visible, windowSize: layout.windowSize) {
             currentIndex = nearest
         }
+    }
+
+    private static func drawLabel(
+        _ string: String,
+        font: Font,
+        fill: Color,
+        shaded: Bool,
+        at point: CGPoint,
+        anchor: UnitPoint,
+        bounds: CGSize,
+        in context: inout GraphicsContext
+    ) {
+        let resolved = context.resolve(Text(string).font(font).foregroundColor(fill))
+        let textSize = resolved.measure(in: CGSize(width: 200, height: 100))
+        let padX: CGFloat = 5
+        let padY: CGFloat = 2
+        let pillW = max(textSize.width + padX * 2, textSize.height + padY * 2)
+        let pillH = textSize.height + padY * 2
+
+        let rawOrigin = CGPoint(
+            x: point.x - anchor.x * textSize.width,
+            y: point.y - anchor.y * textSize.height
+        )
+        let rawCenter = CGPoint(
+            x: rawOrigin.x + textSize.width / 2,
+            y: rawOrigin.y + textSize.height / 2
+        )
+        let clampedCenter = CGPoint(
+            x: min(max(rawCenter.x, pillW / 2), max(bounds.width - pillW / 2, pillW / 2)),
+            y: min(max(rawCenter.y, pillH / 2), max(bounds.height - pillH / 2, pillH / 2))
+        )
+        let adjustedPoint = CGPoint(
+            x: point.x + (clampedCenter.x - rawCenter.x),
+            y: point.y + (clampedCenter.y - rawCenter.y)
+        )
+
+        if shaded {
+            let pillRect = CGRect(
+                x: clampedCenter.x - pillW / 2,
+                y: clampedCenter.y - pillH / 2,
+                width: pillW,
+                height: pillH
+            )
+            context.fill(
+                Path(roundedRect: pillRect, cornerRadius: pillH / 2),
+                with: .color(Color.black.opacity(0.38))
+            )
+        }
+        context.draw(resolved, at: adjustedPoint, anchor: anchor)
     }
 
     static var horizontalPad: CGFloat {

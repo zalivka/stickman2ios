@@ -93,6 +93,7 @@ struct BgAnimatorScreen: View {
     @State private var singleFramePromptToken = 0
     @State private var backgroundRevision = 0
     @State private var bgHold = BgHold()
+    @State private var trailingChromeOverlapped = false
     @StateObject private var undo = SceneUndo()
 
     init(scene: Binding<StickmanScene>, assets: UnitAssets, backgrounds: BackgroundAssets) {
@@ -119,6 +120,15 @@ struct BgAnimatorScreen: View {
     }
 
     var body: some View {
+        let names = stripNames
+        let isPictureStrip = !names.allSatisfy { $0.hasPrefix("#") }
+        let colorMap = Self.buildBgColorMap(names: names)
+        let colorForBg: (String) -> Color = { bgName in
+            if let cached = colorMap[bgName] {
+                return cached
+            }
+            return Self.resolveBgThumbColor(bgName, in: names)
+        }
         ZStack(alignment: .leading) {
             HStack(spacing: 0) {
                 MainPanel(
@@ -135,12 +145,12 @@ struct BgAnimatorScreen: View {
                 ZStack(alignment: .leading) {
                     workArea
                     BackgroundStrip(
-                        names: stripNames,
-                        pictureMode: pictureStrip,
+                        names: names,
+                        pictureMode: isPictureStrip,
                         backgrounds: backgrounds,
                         selected: scene.currentFrameOrNil?.bgName,
                         canApplyRange: scene.frames.count >= 2,
-                        frameColor: bgThumbColor,
+                        frameColor: colorForBg,
                         onPick: applyBackground,
                         onApplyRange: beginRangePick,
                         onEdit: { openEdit(bgName: $0) },
@@ -163,7 +173,24 @@ struct BgAnimatorScreen: View {
                         }
                     },
                     stickStyle: tweenStickStyle,
-                    rangeTickColor: rangeBarTickColor
+                    stripeColor: { frameIndex in
+                        guard frameIndex >= 0, frameIndex < scene.frames.count else {
+                            return nil
+                        }
+                        let bgName = scene.frames[frameIndex].bgName ?? SolidBackgrounds.reset
+                        return colorForBg(bgName)
+                    },
+                    rangeTickColor: { frameIndex in
+                        if let span = scene.backgroundTweens.findContaining(frameIndex: frameIndex) {
+                            return span.easingType.chipColor
+                        }
+                        guard frameIndex >= 0, frameIndex < scene.frames.count else {
+                            return VerticalRangeBar.tickColor
+                        }
+                        let bgName = scene.frames[frameIndex].bgName ?? SolidBackgrounds.reset
+                        return colorForBg(bgName)
+                    },
+                    showsBackdrop: trailingChromeOverlapped
                 )
         }
         .overlay(alignment: .top) {
@@ -192,13 +219,16 @@ struct BgAnimatorScreen: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .padding(.top, 10)
+                .frame(maxWidth: .infinity)
+                .padding(.leading, MainPanel.width + BackgroundStrip.width(pictureMode: isPictureStrip))
+                .padding(.trailing, SeekFramesBar.barWidth)
+                .paddingLeadingIsland()
+                .paddingTrailingIsland()
             }
         }
-        .ignoresSafeArea(edges: [.horizontal, .bottom])
-        .modifier(StatusBarClearance())
         .overlay(alignment: .topLeading) {
             FullscreenBackButton(
-                extraLeading: BackgroundStrip.width(pictureMode: pictureStrip)
+                extraLeading: (BackgroundStrip.width(pictureMode: isPictureStrip) - 44) / 2 - 8
             )
         }
         #if DEBUG
@@ -211,6 +241,11 @@ struct BgAnimatorScreen: View {
                     .padding(.vertical, 5)
                     .background(Color.black.opacity(0.72), in: Capsule())
                     .padding(.top, currentBackgroundSpan != nil && navMode == .frames ? 58 : 8)
+                    .frame(maxWidth: .infinity)
+                    .padding(.leading, MainPanel.width + BackgroundStrip.width(pictureMode: isPictureStrip))
+                    .padding(.trailing, SeekFramesBar.barWidth)
+                    .paddingLeadingIsland()
+                    .paddingTrailingIsland()
                     .allowsHitTesting(false)
             }
         }
@@ -295,6 +330,8 @@ struct BgAnimatorScreen: View {
                 .paddingBottomSafeArea()
             }
         }
+        .ignoresSafeArea(edges: [.horizontal, .bottom])
+        .modifier(StatusBarClearance())
         .overlay {
             if !toast.isEmpty {
                 Text(toast)
@@ -730,7 +767,8 @@ struct BgAnimatorScreen: View {
                 onLockedEdit: { showToast("Locked") },
                 onBackgroundChange: applyBgMove,
                 canMutateBackground: canMutateBackground,
-                onBackgroundTouchCount: noteBgFingers
+                onBackgroundTouchCount: noteBgFingers,
+                onTrailingChromeOverlapChange: { trailingChromeOverlapped = $0 }
             )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SkeletonCanvas.pane)
@@ -766,14 +804,32 @@ struct BgAnimatorScreen: View {
 
     /// Android `BgAnimatorActivity2.setupRangeBar` `IBgStyle.color(String)`:
     /// solid colors use their own RGB; picture backgrounds cycle through `R.array.bg_thumbs`.
-    private func bgThumbColor(_ bgName: String) -> Color {
+    private static func buildBgColorMap(names: [String]) -> [String: Color] {
+        var map: [String: Color] = [SolidBackgrounds.reset: .white]
+        map.reserveCapacity(names.count + 1)
+        for (index, name) in names.enumerated() {
+            if name.hasPrefix("#") {
+                if let rgba = HexRGB.parse(name) {
+                    map[name] = Color(red: rgba.r, green: rgba.g, blue: rgba.b, opacity: rgba.a)
+                } else {
+                    map[name] = .white
+                }
+            } else if !SolidBackgrounds.thumbPalette.isEmpty {
+                map[name] = SolidBackgrounds.thumbPalette[index % SolidBackgrounds.thumbPalette.count]
+            } else {
+                map[name] = .red
+            }
+        }
+        return map
+    }
+
+    private static func resolveBgThumbColor(_ bgName: String, in names: [String]) -> Color {
         if bgName.hasPrefix("#") {
             if let rgba = HexRGB.parse(bgName) {
                 return Color(red: rgba.r, green: rgba.g, blue: rgba.b, opacity: rgba.a)
             }
             return .white
         }
-        let names = stripNames
         guard let index = names.firstIndex(of: bgName), !SolidBackgrounds.thumbPalette.isEmpty else {
             return .red
         }
@@ -790,7 +846,7 @@ struct BgAnimatorScreen: View {
             return VerticalRangeBar.tickColor
         }
         let bgName = scene.frames[frameIndex].bgName ?? SolidBackgrounds.reset
-        return bgThumbColor(bgName)
+        return Self.resolveBgThumbColor(bgName, in: stripNames)
     }
 
     private var pickerInitialColor: UIColor {
@@ -1260,17 +1316,23 @@ private struct BackgroundStrip: View {
                     let side = pictureMode ? Self.pictureSwatch : Self.colorSwatch
                     let selectedSwatch = isSelected(name)
                     let isSolid = name.hasPrefix("#")
-                    swatch(name)
-                        .padding(isSolid ? 0 : 4)
+                    swatchCard(name: name, side: side, isSolid: isSolid)
                         .frame(width: side, height: side)
-                        .background(isSolid ? Color(white: 0.25) : frameColor(name))
                         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .stroke(
-                                    selectedSwatch ? Color.white : (isSolid ? Color(white: 0.25) : frameColor(name)),
-                                    lineWidth: selectedSwatch ? 3 : 1
-                                )
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .strokeBorder(
+                                        Color.white.opacity(selectedSwatch ? 1 : 0.75),
+                                        lineWidth: selectedSwatch ? 3 : 2
+                                    )
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .inset(by: selectedSwatch ? 1.5 : 1)
+                                    .strokeBorder(
+                                        Color(white: 0.15),
+                                        lineWidth: selectedSwatch ? 1.5 : 1
+                                    )
+                            }
                         }
                         .overlay(alignment: .topTrailing) {
                             if name.hasPrefix(BackgroundStore.usermadePrefix) {
@@ -1302,22 +1364,51 @@ private struct BackgroundStrip: View {
                             .font(.system(size: side * 0.4, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: side, height: side)
+                            .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                             .overlay {
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .stroke(Color.white.opacity(0.7), lineWidth: 1)
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                        .strokeBorder(Color.white.opacity(0.75), lineWidth: 2)
+                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                        .inset(by: 1)
+                                        .strokeBorder(Color(white: 0.15), lineWidth: 1)
+                                }
                             }
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Add color")
                 }
             }
-            .padding(.vertical, 8)
+            .padding(.top, 70)
+            .padding(.bottom, 8)
             .frame(maxWidth: .infinity)
         }
         .frame(width: Self.width(pictureMode: pictureMode))
         .frame(maxHeight: .infinity)
-        .background(Color.black.opacity(0.35))
         .accessibilityIdentifier("background colors")
+    }
+
+    @ViewBuilder
+    private func swatchCard(name: String, side: CGFloat, isSolid: Bool) -> some View {
+        if isSolid {
+            swatch(name)
+                .frame(width: side, height: side)
+        } else {
+            let colorBarHeight: CGFloat = 6
+            let separatorHeight: CGFloat = 1
+            let imageHeight = side - colorBarHeight - separatorHeight * 2
+            VStack(spacing: 0) {
+                swatch(name)
+                    .frame(width: side, height: imageHeight)
+                    .clipped()
+                Color.black
+                    .frame(width: side, height: separatorHeight)
+                frameColor(name)
+                    .frame(width: side, height: colorBarHeight)
+                Color.black
+                    .frame(width: side, height: separatorHeight)
+            }
+        }
     }
 
     @ViewBuilder

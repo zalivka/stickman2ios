@@ -108,6 +108,7 @@ struct SceneEditorScreen: View {
     /// Invalidates pending tutorial hint tasks when the whole scene is replaced.
     @State private var tutorialGeneration = 0
     @State private var tutorialNextPress = 0
+    @State private var trailingChromeOverlapped = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
@@ -250,7 +251,8 @@ struct SceneEditorScreen: View {
                     onUnitMoved: tutorialUnitMoved,
                     showsHandlers: tutorialStep == nil,
                     allowsSceneMovements: tutorialStep == nil,
-                    onEditError: bail
+                    onEditError: bail,
+                    onTrailingChromeOverlapChange: { trailingChromeOverlapped = $0 }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(SkeletonCanvas.pane)
@@ -401,6 +403,7 @@ struct SceneEditorScreen: View {
                     onHoldCopy: copyHeldStructure,
                     flashToken: frameInsertFlash,
                     stickStyle: tweenStickStyle,
+                    showsBackdrop: trailingChromeOverlapped,
                     onNextAdvanced: tutorialNextAdvanced,
                     spotlightsNext: tutorialStep == .nextFrame,
                     nextPressToken: tutorialNextPress
@@ -461,6 +464,11 @@ struct SceneEditorScreen: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .padding(.top, 10)
+                .frame(maxWidth: .infinity)
+                .padding(.leading, MainPanel.width + backExtraLeading + 60)
+                .padding(.trailing, SeekFramesBar.barWidth)
+                .paddingLeadingIsland()
+                .paddingTrailingIsland()
             }
         }
         .overlay(alignment: .topLeading) {

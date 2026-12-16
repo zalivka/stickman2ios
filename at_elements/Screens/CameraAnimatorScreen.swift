@@ -16,6 +16,7 @@ struct CameraAnimatorScreen: View {
     @State private var tweenApplyRange: ClosedRange<Int>?
     @State private var toast = ""
     @State private var cameraHold = CameraHold()
+    @State private var trailingChromeOverlapped = false
     @StateObject private var undo = SceneUndo()
 
     init(scene: Binding<StickmanScene>, assets: UnitAssets, backgrounds: BackgroundAssets) {
@@ -80,7 +81,8 @@ struct CameraAnimatorScreen: View {
                     onLockedEdit: { showToast("Locked") },
                     onCameraChange: applyCamera,
                     canMutateCamera: canMutateCamera,
-                    onCameraTouchCount: noteCameraFingers
+                    onCameraTouchCount: noteCameraFingers,
+                    onTrailingChromeOverlapChange: { trailingChromeOverlapped = $0 }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(SkeletonCanvas.pane)
@@ -116,7 +118,8 @@ struct CameraAnimatorScreen: View {
                         bail(error)
                     }
                 },
-                stickStyle: tweenStickStyle
+                stickStyle: tweenStickStyle,
+                showsBackdrop: trailingChromeOverlapped
             )
         }
         .overlay(alignment: .top) {
@@ -145,6 +148,11 @@ struct CameraAnimatorScreen: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .padding(.top, 10)
+                .frame(maxWidth: .infinity)
+                .padding(.leading, MainPanel.width + (showingEffects ? CameraEffectPanel.width : 0) + 60)
+                .padding(.trailing, SeekFramesBar.barWidth)
+                .paddingLeadingIsland()
+                .paddingTrailingIsland()
             }
         }
         .ignoresSafeArea(edges: [.horizontal, .bottom])
