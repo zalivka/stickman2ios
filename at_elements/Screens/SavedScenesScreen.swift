@@ -27,7 +27,7 @@ struct LandingProjectsGrid: View {
     @State private var demoItems: [SavedScenes.Item] = []
     @State private var autosavedItems: [SavedScenes.Item] = []
     @State private var mascotIntroduced = false
-    @State private var poseIndex = StickmanMascotView.sPoseIndex
+    @State private var poseIndex = ProPictureView.sPictureIndex
     @StateObject private var opener = SceneOpener()
     @State private var shareItem: SavedScenes.Item?
     @State private var deleteItem: SavedScenes.Item?
@@ -269,18 +269,17 @@ private struct LandingTopStrip: View {
         .padding(.bottom, 4)
     }
 
-    @ViewBuilder
     private var unlockProBlock: some View {
-        #if DEBUG
         VStack(spacing: 0) {
             Button {
-                let next = (poseIndex + 1) % StickmanMascotView.poseCount
-                StickmanMascotView.sPoseIndex = next
+                let next = (poseIndex + 1) % ProPictureView.pictureCount
+                ProPictureView.sPictureIndex = next
                 poseIndex = next
             } label: {
                 mascotView
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("landing_pro_picture")
 
             Button(action: onUnlockPro) {
                 unlockBannerLabel
@@ -288,26 +287,15 @@ private struct LandingTopStrip: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("landing_unlock_pro")
         }
-        #else
-        Button(action: onUnlockPro) {
-            VStack(spacing: 0) {
-                mascotView
-                unlockBannerLabel
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("landing_unlock_pro")
-        #endif
     }
 
     private var mascotView: some View {
-        StickmanMascotView(poseIndex: poseIndex)
-            .padding(2)
-            .frame(width: 130)
-            .frame(minHeight: 52, maxHeight: .infinity)
+        ProPictureView(pictureIndex: poseIndex)
+            .frame(width: 61, height: 36)
+            .frame(width: 87, height: 52, alignment: .bottom)
             .scaleEffect(x: 1, y: mascotIntroduced ? 1 : 0, anchor: .bottom)
             .rotationEffect(.degrees(mascotIntroduced ? 0 : -8), anchor: .bottom)
+            .contentShape(Rectangle())
             .onAppear {
                 guard !mascotIntroduced else { return }
                 withAnimation(.spring(response: 0.48, dampingFraction: 0.58)) {
@@ -318,91 +306,45 @@ private struct LandingTopStrip: View {
 
     private var unlockBannerLabel: some View {
         Text("Unlock PRO")
-            .font(.system(size: 15, weight: .bold))
-            .foregroundStyle(Color(red: 0x20 / 255, green: 0x20 / 255, blue: 0x20 / 255))
+            .font(.system(size: 13, weight: .bold))
+            .foregroundStyle(Self.proColor(poseIndex))
             .lineLimit(1)
-            .padding(.horizontal, 12)
-            .frame(minWidth: 130, minHeight: 42)
-            .background(Color(red: 0x45 / 255, green: 0xED / 255, blue: 0x94 / 255))
+            .minimumScaleFactor(0.75)
+            .frame(width: 87, height: 42)
+    }
+
+    private static func proColor(_ index: Int) -> Color {
+        switch index % 2 {
+        case 0: return Color(red: 1, green: 225.0 / 255, blue: 90.0 / 255)
+        default: return Color(red: 1, green: 122.0 / 255, blue: 114.0 / 255)
+        }
     }
 }
 
-private struct StickmanMascotView: View {
-    static let poseCount = 6
-    static var sPoseIndex = Int.random(in: 0..<poseCount)
+private struct ProPictureView: View {
+    static let pictureCount = 2
+    static var sPictureIndex = Int.random(in: 0..<pictureCount)
+    private static let pictures: [CGImage] = [
+        chromeImage("landing_pro_crown"),
+        chromeImage("landing_pro_hat"),
+    ]
 
-    let poseIndex: Int
+    let pictureIndex: Int
 
     var body: some View {
-        Canvas { context, size in
-            let scale = min(size.width / 520, size.height / 208)
-            let dx = (size.width - 520 * scale) * 0.5
-            let dy = (size.height - 208 * scale) * 0.5
-            var transform = CGAffineTransform(translationX: dx, y: dy)
-                .scaledBy(x: scale, y: scale)
-            let path = Self.posePath(poseIndex).applying(transform)
-            context.stroke(
-                path,
-                with: .color(.white),
-                style: StrokeStyle(lineWidth: 14 * scale, lineCap: .round, lineJoin: .round)
-            )
-        }
+        Image(decorative: Self.pictures[pictureIndex % Self.pictures.count], scale: 1)
+            .resizable()
+            .scaledToFit()
     }
 
-    private static func posePath(_ index: Int) -> Path {
-        var p = Path()
-        switch index % poseCount {
-        case 0: // lounge
-            p.addEllipse(in: CGRect(x: 106 - 37, y: 78 - 37, width: 74, height: 74))
-            addPolyline(&p, [(75, 98), (57, 201), (150, 119)])
-            addPolyline(&p, [(131, 105), (150, 119), (279, 201)])
-            addPolyline(&p, [(150, 119), (231, 116), (283, 166)])
-            addPolyline(&p, [(279, 201), (353, 111), (417, 201)])
-            addPolyline(&p, [(279, 201), (472, 201), (485, 178)])
-        case 1: // squat
-            p.addEllipse(in: CGRect(x: 248 - 33, y: 45 - 33, width: 66, height: 66))
-            addPolyline(&p, [(253, 78), (268, 177)])
-            addPolyline(&p, [(268, 177), (166, 119), (190, 201), (146, 201)])
-            addPolyline(&p, [(268, 177), (358, 119), (336, 201), (380, 201)])
-            addPolyline(&p, [(256, 91), (180, 105), (210, 150), (205, 176)])
-            addPolyline(&p, [(256, 91), (344, 105), (314, 150), (319, 176)])
-        case 2: // meditate
-            p.addEllipse(in: CGRect(x: 260 - 33, y: 43 - 33, width: 66, height: 66))
-            addPolyline(&p, [(260, 76), (260, 179)])
-            addPolyline(&p, [(260, 95), (209, 145), (147, 127), (138, 114)])
-            addPolyline(&p, [(260, 95), (311, 145), (373, 127), (382, 114)])
-            addPolyline(&p, [(260, 179), (157, 159), (183, 201), (308, 178)])
-            addPolyline(&p, [(260, 179), (363, 159), (337, 201), (212, 178)])
-        case 3: // handstand
-            p.addEllipse(in: CGRect(x: 302 - 31, y: 163 - 31, width: 62, height: 62))
-            addPolyline(&p, [(279, 142), (254, 119), (269, 59)])
-            addPolyline(&p, [(254, 119), (233, 201), (211, 201)])
-            addPolyline(&p, [(254, 119), (187, 104), (141, 64)])
-            addPolyline(&p, [(269, 59), (187, 25), (105, 50)])
-            addPolyline(&p, [(269, 59), (342, 16), (410, 53)])
-        case 4: // dab
-            p.addEllipse(in: CGRect(x: 216 - 28, y: 47 - 28, width: 56, height: 56))
-            addPolyline(&p, [(236, 67), (248, 79), (285, 138)])
-            addPolyline(&p, [(248, 79), (390, 15)])
-            addPolyline(&p, [(248, 79), (162, 111), (236, 38)])
-            addPolyline(&p, [(285, 138), (212, 146), (176, 201), (153, 201)])
-            addPolyline(&p, [(285, 138), (386, 201), (411, 201)])
-        default: // split
-            p.addEllipse(in: CGRect(x: 260 - 34, y: 62 - 34, width: 68, height: 68))
-            addPolyline(&p, [(260, 96), (260, 201)])
-            addPolyline(&p, [(260, 115), (151, 23)])
-            addPolyline(&p, [(260, 115), (369, 23)])
-            addPolyline(&p, [(77, 170), (88, 201), (432, 201), (443, 170)])
+    private static func chromeImage(_ name: String) -> CGImage {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "chrome")
+            ?? Bundle.main.url(forResource: name, withExtension: "png"),
+              let data = try? Data(contentsOf: url),
+              let image = try? PNGImage.loaded(from: data, name: "chrome/\(name).png") else {
+            fatalError("Landing missing required chrome/\(name).png")
         }
-        return p
-    }
-
-    private static func addPolyline(_ path: inout Path, _ pts: [(CGFloat, CGFloat)]) {
-        guard let first = pts.first else { return }
-        path.move(to: CGPoint(x: first.0, y: first.1))
-        for pt in pts.dropFirst() {
-            path.addLine(to: CGPoint(x: pt.0, y: pt.1))
-        }
+        return image
     }
 }
 
