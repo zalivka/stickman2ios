@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#1a1d23"/>
+  </marker>
+  <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#2f6fed"/>
+  </marker>
+  <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#d9741a"/>
+  </marker>
+
+</defs>
+<rect x="0" y="0" width="1200" height="800" rx="0" fill="#ffffff" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="25" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">1 · Android speech bubble: text-driven layout</text>
+<text x="40" y="72" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">common:bubble  ·  type=&quot;bubble&quot;  ·  BubbleMeta JSON in meta=&quot;&quot;  ·  bone 1→2 only provides the angle</text>
+<rect x="40" y="96" width="560" height="286" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="60" y="126" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">SpeechBubble.java  ·  update()</text>
+<text x="60" y="156" font-family="Menlo, Consolas, monospace" font-size="12.5" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">fontSize = max(22, 30 - len/4) * meta.scale</text>
+<text x="60" y="181" font-family="Menlo, Consolas, monospace" font-size="12.5" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">naturalW = paint.measureText(text)</text>
+<text x="60" y="206" font-family="Menlo, Consolas, monospace" font-size="12.5" fill="#2f6fed" font-weight="normal" text-anchor="start" opacity="1.0">wrapW    = clamp(naturalW, 90, 150)</text>
+<text x="60" y="231" font-family="Menlo, Consolas, monospace" font-size="12.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">           // oneLiner=true: only min 90 applies</text>
+<text x="60" y="256" font-family="Menlo, Consolas, monospace" font-size="12.5" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">layout   = StaticLayout(text, wrapW, lineSpacing=0.8)</text>
+<text x="60" y="281" font-family="Menlo, Consolas, monospace" font-size="12.5" fill="#2f6fed" font-weight="normal" text-anchor="start" opacity="1.0">mWidth   = 2 * 15 + layout.width      // 30 + wrapW</text>
+<text x="60" y="306" font-family="Menlo, Consolas, monospace" font-size="12.5" fill="#2f6fed" font-weight="normal" text-anchor="start" opacity="1.0">mHeight  = 60 + layout.height</text>
+<text x="60" y="331" font-family="Menlo, Consolas, monospace" font-size="12.5" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">balloon  = rect(0, 0, mWidth, mHeight) + edge offset</text>
+<text x="60" y="356" font-family="Menlo, Consolas, monospace" font-size="12.5" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">assets.xml: x_offset=0, y_offset=-25</text>
+<rect x="40" y="400" width="560" height="356" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="60" y="430" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Behavior to port (and Android quirks to decide on)</text>
+<text x="60" y="460" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Bone 1→2:</text>
+<text x="168" y="460" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">point 1 anchors the balloon; edge angle rotates it;</text>
+<text x="168" y="485" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">bone length is unused.</text>
+<text x="60" y="510" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Text origin:</text>
+<text x="168" y="510" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">(x_offset + 15, y_offset + 7 * density) — NOT scaled by</text>
+<text x="168" y="535" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">unit.scale.</text>
+<text x="60" y="560" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Density leak:</text>
+<text x="168" y="560" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">wrap caps 90 / 150 use ScrProps.scale(density), so text</text>
+<text x="168" y="585" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">wraps differently per density. iOS: fixed scene units.</text>
+<text x="60" y="610" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Bounding box:</text>
+<text x="168" y="610" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">4 corners of (0, 0, mWidth, mHeight) scaled, offset,</text>
+<text x="168" y="635" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">rotated by edge angle.</text>
+<text x="60" y="660" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Color/alpha:</text>
+<text x="168" y="660" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">unit color matrix and alpha apply to balloon AND text.</text>
+<text x="60" y="685" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Flip:</text>
+<text x="168" y="685" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">unit flipped=true picks the assets.xml row flipped=&quot;true&quot;:</text>
+<text x="168" y="710" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">bubble_flip.9.png (tail moved to the right side).</text>
+<text x="640" y="124" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">bubble.9.png  ·  90×80 px  (compiled npTc chunk)</text>
+<rect x="682" y="142" width="196.0" height="176.0" rx="8" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<image x="690" y="150" width="180.0" height="160.0" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFoAAABQCAQAAAAzOqrvAAAAVG5wVGMAAgIJAAAAAAAAAAAAAAA7AAAAEwAAABIAAAAkAAAAAAAAADsAAABHAAAAEgAAACwAAAABAAAAAQAAAAEAAAAB/////wAAAAEAAAABAAAAAQAAAAHQgLZkAAAFCUlEQVRo3u2aa2xURRTH/zP37qMUatFU5FUgMWhiLVSISlApmlgwYKKNBkwI0Q9+ID4SP1BBtr00LURRQ4wGRUk0mEirYgXEEgSKQGlLG0J5dC0t0EphWyiPXWr3vmb8sFvZ7Yu7JN29Y/b/ZefOTG5+OXN25py5h2AIFT/K8x2PSFP5BDM91MMJAIBETRukj5OoMSszo+ZLPVIn2o1G9pPnMOGDsZGBXcoo+o7zTX1KpjbJnYY0uKKmDWwNN2Z95u2eIPwI4G+9meAG/9ZYr1y7I/TafMcX6WlPpDyMUUisdLSgOtipmyvZZoUNCa2Mdv1Mcp9zzhpsARKkU9ijaie1vEh7R9AV3e/an/HgUlcq7CUNZerFS2z+mrYB0EUTXHVTMl5xOmA/MVRoXj+fuaYj9ExDP+WS65epGUtsiQxQvOycnkYrFDkKunmde8ZLTgr76kVnapbj4wj3KJ5DD70uTYC95cMWE0+uqQ9bWi7N4XZHBh5ADqT1YfcoeZw9M1eGAHpKMueXzAYoQFdl83tEYEYasjl5H6BfOXhethB2BoAsGQvKJdo1l8qTRWFGJuBqnkPxwjROhYGWMM1kC6lj9mQnBNIklyOHYvxokZgxGphIWYZY0GOAcdRMFws6BWY65RKFWBKPGOR2lCeWKDgXEDrpHnGztHDuQUS1tIDQRLDdgyTdI7l7/D/36WTsEQf34MndI45/RC6kpZPxdHKfHiY0FdA9iMnEukAAOJW9XUJB/wPZT7V9bZpI0LdAr1BypM0UC5r4qFl9KyUgEHSnqTdRxec495dA0M06300BY2NNryjIPgQdzn0UML+7SdoEgfZyuaYgQAHFj621QuwgKmp17cPwMc43nKUi2PoY5+eKdoahPWfZul9Vw+bIARzRjQ8iojxW2nP5T1uf5xw/qnyPZ3sEtKKxZUeZ18bQ+1lnN1kWakv/dbbPu+BdPImOtSXyQXZU5Xmrz/eDBqoac6+feX48vdd2jvGbUR/Qcwsb+nqkyOEDdfN8ZxaomEbtUy3WgR+CbVe0uWtPR2cvUSrKdu0YO26++yEbAF9GrXGK0M/kooJA/5Srnzakqu/SlWNcM92ZmBi9FDHLvIu8SIUfflxGY6/fKe013/M0DZYnDqJPU3recCwxZzE3YcBiKfuuwvXt2vm7KhagmtyF09o2VqHcGCq5HVIKxXS46dLMt5enxO6LZarWoK8gQcAIm1vmQN9TqG2GR6TIJ//A6tIYoEMqniXVFMixuUk99pj4ZPrqV0ckwbBQCMSOS1qHnGn5lTp26l6Nv+bZkcDLGoWRIxcsv7Abm1VvC5sxcsgWL2uMylaLaUITNus3yvXHPK0juRVaqxM7cMlp3HEqwx/mMcZWFH4z0vu3JWh2QgpeTJ16hyy5XO3sZosKj4/8oWPJPRRGDg/v1W3YpHUeJFnxQLZ8AWlUtgzj1dV8q6kWr1qw6np8jnert6YHfC59iEO3TKvyszxPKbHbTSYnpYFWPlA+vjG4rr5kYnxpLFqacHpooFc3Yotx6+v75vSVvcdLlktj9cqW3GdTIuO3340TBlteWB7/dbcMbVZ1uTT0BW03sS14rcNYpCQkrbT8+UI5SXvaw+1WfKl173LMUOycCYe0ftdezjnjVWaJXvxWIkli+FCkV7b09uJ7tfoqni78PJHQMdSos6qr7k3BYJ2er1xN7JrHkHZz8tFurcEsVBJ+E/UvplvxLNIMzDYAAAAASUVORK5CYII=" preserveAspectRatio="none" opacity="1.0"/>
+<rect x="808.0" y="150" width="24.0" height="160.0" rx="0" fill="#2f6fed" stroke="none" stroke-width="0" opacity="0.14"/>
+<rect x="690" y="186.0" width="180.0" height="52.0" rx="0" fill="#2f6fed" stroke="none" stroke-width="0" opacity="0.1"/>
+<line x1="808.0" y1="150" x2="808.0" y2="310.0" stroke="#2f6fed" stroke-width="1.6" stroke-dasharray="5 4"/>
+<line x1="832.0" y1="150" x2="832.0" y2="310.0" stroke="#2f6fed" stroke-width="1.6" stroke-dasharray="5 4"/>
+<line x1="690" y1="186.0" x2="870.0" y2="186.0" stroke="#2f6fed" stroke-width="1.6" stroke-dasharray="5 4"/>
+<line x1="690" y1="238.0" x2="870.0" y2="238.0" stroke="#2f6fed" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="900" y="190" font-family="Menlo, Consolas, monospace" font-size="12.5" fill="#2f6fed" font-weight="bold" text-anchor="start" opacity="1.0">xDivs = [59, 71]</text>
+<text x="900" y="209" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">→ 12 px stretchable columns</text>
+<text x="900" y="238" font-family="Menlo, Consolas, monospace" font-size="12.5" fill="#2f6fed" font-weight="bold" text-anchor="start" opacity="1.0">yDivs = [18, 44]</text>
+<text x="900" y="257" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">→ 26 px stretchable rows</text>
+<text x="900" y="294" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Fixed caps:</text>
+<text x="900" y="313" font-family="Menlo, Consolas, monospace" font-size="12.5" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">L 59 · R 19 · T 18 · B 36</text>
+<text x="900" y="342" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">Tail sits in the 36 px bottom cap.</text>
+<text x="900" y="361" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">No 1 px marker border exists in</text>
+<text x="900" y="379" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">these compiled PNGs.</text>
+<rect x="640" y="408" width="520" height="352" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="660" y="438" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Local frame before scene matrix  (example 180×130)</text>
+<image x="700" y="486" width="180" height="130" href="data:image/png;base64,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" preserveAspectRatio="none" opacity="1.0"/>
+<line x1="700" y1="472" x2="880" y2="472" stroke="#5b6270" stroke-width="1.2"/>
+<line x1="700" y1="467" x2="700" y2="477" stroke="#5b6270" stroke-width="1.2"/>
+<line x1="880" y1="467" x2="880" y2="477" stroke="#5b6270" stroke-width="1.2"/>
+<text x="790" y="466" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1a1d23" font-weight="bold" text-anchor="middle" opacity="1.0">mWidth = 30 + wrapW</text>
+<line x1="894" y1="486" x2="894" y2="616" stroke="#5b6270" stroke-width="1.2"/>
+<line x1="889" y1="486" x2="899" y2="486" stroke="#5b6270" stroke-width="1.2"/>
+<line x1="889" y1="616" x2="899" y2="616" stroke="#5b6270" stroke-width="1.2"/>
+<text x="905" y="546" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">mHeight</text>
+<text x="905" y="563" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">= 60 + textH</text>
+<line x1="700" y1="511" x2="820" y2="511" stroke="#d9741a" stroke-width="2.4" marker-end="url(#arrow)"/>
+<circle cx="700" cy="511" r="5" fill="#d9741a" stroke="#1a1d23" stroke-width="1.5"/>
+<circle cx="820" cy="511" r="5" fill="#ffffff" stroke="#d9741a" stroke-width="2"/>
+<text x="690" y="537" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#d9741a" font-weight="bold" text-anchor="start" opacity="1.0">point 1 (base, 0,0)</text>
+<text x="810" y="537" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#d9741a" font-weight="bold" text-anchor="start" opacity="1.0">point 2 (rest 120)</text>
+<circle cx="715" cy="500" r="4.5" fill="#2f6fed" stroke="#ffffff" stroke-width="1.5"/>
+<text x="827" y="534" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#2f6fed" font-weight="bold" text-anchor="start" opacity="1.0">text origin: (+15, y_offset + 7·density)</text>
+<line x1="715" y1="500" x2="821" y2="526" stroke="#2f6fed" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="678" y1="486" x2="678" y2="511" stroke="#5b6270" stroke-width="1.2"/>
+<line x1="673" y1="486" x2="683" y2="486" stroke="#5b6270" stroke-width="1.2"/>
+<line x1="673" y1="511" x2="683" y2="511" stroke="#5b6270" stroke-width="1.2"/>
+<text x="670" y="520" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#5b6270" font-weight="normal" text-anchor="end" opacity="1.0">−25</text>
+<path d="M 850 437 A 165 165 0 0 1 878 491" fill="none" stroke="#1f9d63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<text x="1030" y="553" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#1f9d63" font-weight="bold" text-anchor="start" opacity="1.0">rotate by edge</text>
+<text x="1030" y="569" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#1f9d63" font-weight="bold" text-anchor="start" opacity="1.0">angle θ around point 1</text>
+<text x="660" y="742" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">No plane is drawn for flipped units — flip is an assets.xml bitmap row.</text>
+</svg>

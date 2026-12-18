@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560">
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#1a1d23"/>
+  </marker>
+  <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#2f6fed"/>
+  </marker>
+  <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#d9741a"/>
+  </marker>
+
+</defs>
+<rect x="0" y="0" width="1200" height="560" rx="0" fill="#ffffff" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="25" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Architecture · one layout, one balloon interface, three consumers</text>
+<text x="40" y="72" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">Fixes the current split where Canvas, export and bounding box compute geometry differently</text>
+<rect x="40" y="110" width="250" height="110" rx="12" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="54" y="136" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Inputs</text>
+<text x="54" y="156" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">BubbleMeta · StickmanFonts UIFont</text>
+<text x="54" y="188" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">unit.scale · edges 1→2 · flipped</text>
+<rect x="360" y="96" width="480" height="140" rx="12" fill="#eef4ff" stroke="#bcd2fb" stroke-width="1.5" opacity="1.0"/>
+<text x="374" y="122" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#2f6fed" font-weight="bold" text-anchor="start" opacity="1.0">BubbleLayout (new, shared)</text>
+<text x="374" y="142" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">fontSize = max(22, 30 - count/4) * scale</text>
+<text x="374" y="176" font-family="Menlo, Consolas, monospace" font-size="11" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">wrapW · line origins (0.8× line pitch) · bubbleSize</text>
+<text x="374" y="196" font-family="Menlo, Consolas, monospace" font-size="11" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">balloonRect = (x_offset, y_offset, 30+wrapW, 60+textH)</text>
+<text x="374" y="216" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">cache key = (text, font, scale, oneLiner)</text>
+<line x1="290" y1="165" x2="360" y2="165" stroke="#2f6fed" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="910" y="96" width="250" height="140" rx="12" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="924" y="122" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">BubblePainter</text>
+<text x="924" y="142" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">Option A: 9-slice image</text>
+<text x="924" y="176" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">Option B: vector Path</text>
+<line x1="840" y1="165" x2="910" y2="165" stroke="#2f6fed" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="40" y="320" width="340" height="86" rx="12" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="54" y="346" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">FrameRasterizer.drawBubble</text>
+<text x="54" y="366" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">CGContext export / video</text>
+<line x1="600.0" y1="236" x2="210" y2="320" stroke="#2f6fed" stroke-width="1.4"/>
+<rect x="430" y="320" width="340" height="86" rx="12" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="444" y="346" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">SkeletonCanvas.drawBubbleText</text>
+<text x="444" y="366" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">SwiftUI Canvas editor</text>
+<line x1="697.5" y1="236" x2="600" y2="320" stroke="#2f6fed" stroke-width="1.4"/>
+<rect x="820" y="320" width="340" height="86" rx="12" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="834" y="346" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">bubbleBoundingBox</text>
+<text x="834" y="366" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">camera culling + selection</text>
+<line x1="795.0" y1="236" x2="990" y2="320" stroke="#2f6fed" stroke-width="1.4"/>
+<line x1="600" y1="236" x2="600" y2="280" stroke="#2f6fed" stroke-width="1.4"/>
+<line x1="210" y1="280" x2="990" y2="280" stroke="#2f6fed" stroke-width="1.4"/>
+<line x1="210" y1="280" x2="210" y2="320" stroke="#2f6fed" stroke-width="1.4"/>
+<line x1="600" y1="280" x2="600" y2="320" stroke="#2f6fed" stroke-width="1.4"/>
+<line x1="990" y1="280" x2="990" y2="320" stroke="#2f6fed" stroke-width="1.4"/>
+<rect x="40" y="438" width="1120" height="86" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="60" y="466" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Scene-space constants (xhdpi parity, no device density):</text>
+<text x="60" y="490" font-family="Menlo, Consolas, monospace" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">MIN_WRAP 90 · MAX_WRAP 150 · TEXT_OFFSET_X 15 · TEXT_OFFSET_Y 15 (= y_offset −25 + 7×2 ≈ 14–15) · BUBBLE_ADD_HEIGHT 60 · LINE_SPACING 0.8 · Y_OFFSET −25</text>
+<text x="60" y="510" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">Decide TEXT_OFFSET_Y once and use it in all three consumers; Android's 7·density is the bug to remove.</text>
+</svg>

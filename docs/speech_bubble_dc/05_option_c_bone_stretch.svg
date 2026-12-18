@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#1a1d23"/>
+  </marker>
+  <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#2f6fed"/>
+  </marker>
+  <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#d9741a"/>
+  </marker>
+
+</defs>
+<rect x="0" y="0" width="1200" height="760" rx="0" fill="#ffffff" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="25" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Option C · Make point 2 stretchable so bone length controls wrap width</text>
+<text x="40" y="72" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">Independent of A/B: works with either the 9-patch or the vector balloon</text>
+<rect x="40" y="98" width="360" height="340" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="58" y="126" font-family="Helvetica, Arial, sans-serif" font-size="13.5" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Rest</text>
+<text x="58" y="146" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">bone 120  →  maxWrap 150</text>
+<path d="M 78 176 L 233.0 176 Q 248.0 176 248.0 186 L 248.0 238.0 Q 248.0 248.0 238.0 248.0 L 115.0 248.0 L 90.0 266.0 L 85.0 248.0 L 78 248.0 Q 68 248.0 68 238.0 L 68 186 Q 68 176 78 176 Z" fill="#ffffff" stroke="#828282" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<rect x="83" y="190" width="138.0" height="9" rx="2" fill="#c7ccd6" stroke="none" stroke-width="0" opacity="1.0"/>
+<rect x="83" y="206" width="138.0" height="9" rx="2" fill="#c7ccd6" stroke="none" stroke-width="0" opacity="1.0"/>
+<rect x="83" y="222" width="82.5" height="9" rx="2" fill="#c7ccd6" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="58" y="388" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#2f6fed" font-weight="bold" text-anchor="start" opacity="1.0">wrapW ≤ 150</text>
+<text x="58" y="408" font-family="Menlo, Consolas, monospace" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">mWidth = 180   (shown ×1.00)</text>
+<line x1="68" y1="294.0" x2="188.0" y2="294.0" stroke="#d9741a" stroke-width="2.2" marker-end="url(#arrow)"/>
+<circle cx="68" cy="294.0" r="5" fill="#d9741a" stroke="#1a1d23" stroke-width="1.5"/>
+<circle cx="188.0" cy="294.0" r="5" fill="#ffffff" stroke="#d9741a" stroke-width="2"/>
+<text x="68" y="314.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#d9741a" font-weight="bold" text-anchor="start" opacity="1.0">1</text>
+<text x="188.0" y="314.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#d9741a" font-weight="bold" text-anchor="start" opacity="1.0">2</text>
+<rect x="420" y="98" width="360" height="340" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="438" y="126" font-family="Helvetica, Arial, sans-serif" font-size="13.5" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Shift-drag point 2 to 180</text>
+<text x="438" y="146" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">bone 180  →  maxWrap 225</text>
+<path d="M 458 176 L 688.0 176 Q 703.0 176 703.0 186 L 703.0 238.0 Q 703.0 248.0 693.0 248.0 L 495.0 248.0 L 470.0 266.0 L 465.0 248.0 L 458 248.0 Q 448 248.0 448 238.0 L 448 186 Q 448 176 458 176 Z" fill="#ffffff" stroke="#828282" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<rect x="463" y="190" width="207.0" height="9" rx="2" fill="#c7ccd6" stroke="none" stroke-width="0" opacity="1.0"/>
+<rect x="463" y="206" width="207.0" height="9" rx="2" fill="#c7ccd6" stroke="none" stroke-width="0" opacity="1.0"/>
+<rect x="463" y="222" width="123.75000000000001" height="9" rx="2" fill="#c7ccd6" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="438" y="388" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#2f6fed" font-weight="bold" text-anchor="start" opacity="1.0">wrapW ≤ 225</text>
+<text x="438" y="408" font-family="Menlo, Consolas, monospace" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">mWidth = 255   (shown ×1.00)</text>
+<line x1="448" y1="294.0" x2="628.0" y2="294.0" stroke="#d9741a" stroke-width="2.2" marker-end="url(#arrow)"/>
+<circle cx="448" cy="294.0" r="5" fill="#d9741a" stroke="#1a1d23" stroke-width="1.5"/>
+<circle cx="628.0" cy="294.0" r="5" fill="#ffffff" stroke="#d9741a" stroke-width="2"/>
+<text x="448" y="314.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#d9741a" font-weight="bold" text-anchor="start" opacity="1.0">1</text>
+<text x="628.0" y="314.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#d9741a" font-weight="bold" text-anchor="start" opacity="1.0">2</text>
+<rect x="800" y="98" width="360" height="340" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="818" y="126" font-family="Helvetica, Arial, sans-serif" font-size="13.5" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Shift-drag point 2 to 240</text>
+<text x="818" y="146" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">bone 240  →  maxWrap 300</text>
+<path d="M 838 176 L 1113.0 176 Q 1128.0 176 1128.0 186 L 1128.0 231.45454545454544 Q 1128.0 241.45454545454544 1118.0 241.45454545454544 L 870.7272727272727 241.45454545454544 L 848.0 257.8181818181818 L 843.4545454545455 241.45454545454544 L 838 241.45454545454544 Q 828 241.45454545454544 828 231.45454545454544 L 828 186 Q 828 176 838 176 Z" fill="#ffffff" stroke="#828282" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
+<rect x="843" y="190" width="248.4" height="9" rx="2" fill="#c7ccd6" stroke="none" stroke-width="0" opacity="1.0"/>
+<rect x="843" y="206" width="148.5" height="9" rx="2" fill="#c7ccd6" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="818" y="388" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#2f6fed" font-weight="bold" text-anchor="start" opacity="1.0">wrapW ≤ 300</text>
+<text x="818" y="408" font-family="Menlo, Consolas, monospace" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">mWidth = 330   (shown ×0.91)</text>
+<line x1="828" y1="285.8181818181818" x2="1046.1818181818182" y2="285.8181818181818" stroke="#d9741a" stroke-width="2.2" marker-end="url(#arrow)"/>
+<circle cx="828" cy="285.8181818181818" r="5" fill="#d9741a" stroke="#1a1d23" stroke-width="1.5"/>
+<circle cx="1046.1818181818182" cy="285.8181818181818" r="5" fill="#ffffff" stroke="#d9741a" stroke-width="2"/>
+<text x="828" y="305.8181818181818" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#d9741a" font-weight="bold" text-anchor="start" opacity="1.0">1</text>
+<text x="1046.1818181818182" y="305.8181818181818" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#d9741a" font-weight="bold" text-anchor="start" opacity="1.0">2</text>
+<rect x="40" y="462" width="560" height="260" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="60" y="492" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Formula</text>
+<text x="60" y="522" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">localBoneLen = hypot(p2 − p1) / unit.scale</text>
+<text x="60" y="547" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#2f6fed" font-weight="normal" text-anchor="start" opacity="1.0">maxWrapWidth = max(90, 150 * localBoneLen / 120)</text>
+<text x="60" y="572" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0"></text>
+<text x="60" y="597" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">All existing scenes: localBoneLen == 120</text>
+<text x="60" y="622" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">→ maxWrapWidth == 150  (pixel-identical to today)</text>
+<text x="60" y="658" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">point 2 gets stretchable=true (model edit or implicit for bubbles);</text>
+<text x="60" y="678" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">Shift+drag changes length, double-tap with Shift restores rest 120;</text>
+<text x="60" y="698" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">bone angle still rotates the bubble as it does today.</text>
+<rect x="620" y="462" width="540" height="260" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="640" y="492" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Open design question: short text behavior</text>
+<text x="640" y="518" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">Option C controls the wrap threshold. For short text</text>
+<text x="640" y="536" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">the balloon still shrinks to measured text, so dragging</text>
+<text x="640" y="554" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">point 2 may look like nothing happened.</text>
+<rect x="640" y="572" width="236" height="118" rx="8" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="652" y="594" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#2f6fed" font-weight="bold" text-anchor="start" opacity="1.0">A · threshold only</text>
+<text x="652" y="614" font-family="Menlo, Consolas, monospace" font-size="10.5" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">width = 30 + clamp(textW, 90, max)</text>
+<text x="652" y="636" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">Short text stays narrow until</text>
+<text x="652" y="654" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">the wrap threshold is crossed;</text>
+<text x="652" y="672" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">zero change for existing scenes.</text>
+<rect x="896" y="572" width="244" height="118" rx="8" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="908" y="594" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#2f6fed" font-weight="bold" text-anchor="start" opacity="1.0">B · also set minimum width</text>
+<text x="908" y="614" font-family="Menlo, Consolas, monospace" font-size="10.5" fill="#1a1d23" font-weight="normal" text-anchor="start" opacity="1.0">width = 30 + max(textW, maxWrap)</text>
+<text x="908" y="636" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">Bubble visibly stretches with the</text>
+<text x="908" y="654" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">bone, but at rest width becomes</text>
+<text x="908" y="672" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">150 for every bubble (breaks scenes).</text>
+</svg>
