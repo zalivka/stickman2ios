@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780">
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#1a1d23"/>
+  </marker>
+  <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#2f6fed"/>
+  </marker>
+  <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#d9741a"/>
+  </marker>
+
+</defs>
+<rect x="0" y="0" width="1200" height="780" rx="0" fill="#ffffff" stroke="none" stroke-width="0" opacity="1.0"/>
+<text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="25" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">2 · iOS current path vs Android: why bubbles are plain text</text>
+<text x="40" y="72" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">Same scene data, one pipeline keeps the balloon and one discards it at load time</text>
+<rect x="40" y="102" width="550" height="290" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="60" y="132" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f9d63" font-weight="bold" text-anchor="start" opacity="1.0">Android (reference)</text>
+<rect x="58" y="145" width="514" height="52" rx="8" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<circle cx="78" cy="168" r="11" fill="#1f9d63" stroke="#1f9d63" stroke-width="1.5"/>
+<text x="78" y="172" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" opacity="1.0">1</text>
+<text x="98" y="163" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">decode item from .ati</text>
+<text x="98" y="180" font-family="Menlo, Consolas, monospace" font-size="10.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">model.xml + assets.xml + bubble.9.png / bubble_flip.9.png</text>
+<rect x="58" y="209" width="514" height="52" rx="8" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<circle cx="78" cy="232" r="11" fill="#1f9d63" stroke="#1f9d63" stroke-width="1.5"/>
+<text x="78" y="236" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" opacity="1.0">2</text>
+<text x="98" y="227" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">SpeechBubble.update()</text>
+<text x="98" y="244" font-family="Menlo, Consolas, monospace" font-size="10.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">fontSize, StaticLayout(width 90..150, line spacing 0.8) → mWidth/mHeight</text>
+<rect x="58" y="273" width="514" height="52" rx="8" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<circle cx="78" cy="296" r="11" fill="#1f9d63" stroke="#1f9d63" stroke-width="1.5"/>
+<text x="78" y="300" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" opacity="1.0">3</text>
+<text x="98" y="291" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">SpeechBubbleDrawer.draw()</text>
+<text x="98" y="308" font-family="Menlo, Consolas, monospace" font-size="10.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">NinePatchDrawable(0,0,mWidth,mHeight) + text at (15, 7·density)</text>
+<rect x="58" y="337" width="514" height="52" rx="8" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<circle cx="78" cy="360" r="11" fill="#1f9d63" stroke="#1f9d63" stroke-width="1.5"/>
+<text x="78" y="364" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" opacity="1.0">4</text>
+<text x="98" y="355" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">AssetsOpsImpl.updateBoundingBoxFor</text>
+<text x="98" y="372" font-family="Menlo, Consolas, monospace" font-size="10.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">rect (0,0,mWidth,mHeight) × scale + offset + edge angle</text>
+<rect x="610" y="102" width="550" height="290" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="630" y="132" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#d64545" font-weight="bold" text-anchor="start" opacity="1.0">iOS today (at_elements)</text>
+<rect x="628" y="145" width="514" height="52" rx="8" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<circle cx="648" cy="168" r="11" fill="#d64545" stroke="#d64545" stroke-width="1.5"/>
+<text x="648" y="172" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" opacity="1.0">1</text>
+<text x="668" y="163" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">UnitAssets.decodeItemFromArchive</text>
+<text x="668" y="180" font-family="Menlo, Consolas, monospace" font-size="10.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">if unitType == .bubble { return edgeAssets: [:], drawingConfig: nil }</text>
+<rect x="628" y="209" width="514" height="52" rx="8" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<circle cx="648" cy="232" r="11" fill="#d64545" stroke="#d64545" stroke-width="1.5"/>
+<text x="648" y="236" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" opacity="1.0">2</text>
+<text x="668" y="227" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">FrameRasterizer.drawBubble / SkeletonCanvas</text>
+<text x="668" y="244" font-family="Menlo, Consolas, monospace" font-size="10.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">draw string only at point 1, rotated by edge angle, wrap 150</text>
+<rect x="628" y="273" width="514" height="52" rx="8" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<circle cx="648" cy="296" r="11" fill="#d64545" stroke="#d64545" stroke-width="1.5"/>
+<text x="648" y="300" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" font-weight="bold" text-anchor="middle" opacity="1.0">3</text>
+<text x="668" y="291" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">Font resolution</text>
+<text x="668" y="308" font-family="Menlo, Consolas, monospace" font-size="10.5" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">UIFont.systemFont(ofSize:) on export; StickmanFonts on Canvas</text>
+<rect x="630" y="358" width="510" height="32" rx="8" fill="#fff5f5" stroke="#f0c7c7" stroke-width="1.5" opacity="1.0"/>
+<text x="646" y="379" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#d64545" font-weight="bold" text-anchor="start" opacity="1.0">Missing: assets.xml, 9-patch draw, offsets, balloon bbox, bubble font on export</text>
+<text x="40" y="438" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1a1d23" font-weight="bold" text-anchor="start" opacity="1.0">What the same unit (common:bubble, text &quot;Rrrraaww!&quot;) looks like</text>
+<rect x="40" y="456" width="550" height="286" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="60" y="486" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f9d63" font-weight="bold" text-anchor="start" opacity="1.0">Android</text>
+<text x="130" y="486" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">balloon + text offsets + rotation</text>
+<image x="150" y="520" width="180" height="110" href="data:image/png;base64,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" preserveAspectRatio="none" opacity="1.0"/>
+<text x="165" y="557" font-family="Helvetica, Arial, sans-serif" font-size="28" fill="#000000" font-weight="normal" text-anchor="start" opacity="1.0">Rrrraaww!</text>
+<rect x="610" y="456" width="550" height="286" rx="12" fill="#f3f5f8" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="630" y="486" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#d64545" font-weight="bold" text-anchor="start" opacity="1.0">iOS</text>
+<text x="670" y="486" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">text only, no offsets, no balloon</text>
+<rect x="660" y="520" width="300" height="150" rx="6" fill="#ffffff" stroke="#d8dde5" stroke-width="1.5" opacity="1.0"/>
+<text x="675" y="558" font-family="Helvetica, Arial, sans-serif" font-size="28" fill="#000000" font-weight="normal" text-anchor="start" opacity="1.0">Rrrraaww!</text>
+<text x="630" y="704" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">bubble.9.png and bubble_flip.9.png exist inside demo_lion.ats</text>
+<text x="630" y="724" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">common/items/bubble.ati, but iOS skips them.</text>
+<text x="60" y="706" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">Point 1 is the balloon's left edge at y = −25; text sits</text>
+<text x="60" y="724" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#5b6270" font-weight="normal" text-anchor="start" opacity="1.0">at (15, −11) for density 2 inside the inflated box.</text>
+</svg>
