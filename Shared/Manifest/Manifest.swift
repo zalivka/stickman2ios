@@ -331,6 +331,7 @@ nonisolated final class Manifest: @unchecked Sendable {
         return Pack(
             name: packName,
             humanName: meta.mHumanName,
+            author: meta.mAuthor,
             version: meta.version,
             defScale: parsed.defScale,
             editableItems: parsed.editableItems,
@@ -425,6 +426,7 @@ nonisolated final class Manifest: @unchecked Sendable {
         return Pack(
             name: Pack.customName,
             humanName: Pack.customTitle,
+            author: "",
             version: 0,
             defScale: 1,
             editableItems: true,

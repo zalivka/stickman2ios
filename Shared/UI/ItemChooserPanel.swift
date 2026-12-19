@@ -18,6 +18,8 @@ struct ItemChooserPanel: View, Equatable {
 
     @State private var level: Level = .packs
     @State private var packs: [Pack] = []
+    @State private var pendingDeletePack: Pack?
+    @State private var infoPack: Pack?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -49,6 +51,40 @@ struct ItemChooserPanel: View, Equatable {
         }
         .onReceive(NotificationCenter.default.publisher(for: .installedPacksDidChange)) { _ in
             Task { await refreshPacks() }
+        }
+        .alert(
+            "Delete \(pendingDeletePack?.title ?? "")?",
+            isPresented: Binding(
+                get: { pendingDeletePack != nil },
+                set: { if !$0 { pendingDeletePack = nil } }
+            )
+        ) {
+            Button("Delete", role: .destructive) {
+                if let pack = pendingDeletePack {
+                    pendingDeletePack = nil
+                    deletePack(pack.name)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                pendingDeletePack = nil
+            }
+        } message: {
+            Text("Removes the imported pack file from this device.")
+        }
+        .alert(
+            infoPack?.title ?? "",
+            isPresented: Binding(
+                get: { infoPack != nil },
+                set: { if !$0 { infoPack = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {
+                infoPack = nil
+            }
+        } message: {
+            if let pack = infoPack {
+                Text(packInfoMessage(pack))
+            }
         }
     }
 
@@ -223,15 +259,37 @@ struct ItemChooserPanel: View, Equatable {
             .background(Color.white)
         }
         .buttonStyle(.plain)
-        if InstalledPacks.contains(pack.name) {
+        if pack.name == Pack.customName {
+            tile
+        } else {
+            let canDelete = InstalledPacks.contains(pack.name)
             tile.contextMenu {
-                Button("Delete", role: .destructive) {
-                    deletePack(pack.name)
+                Button {
+                    infoPack = pack
+                } label: {
+                    Label("Info", systemImage: "info.circle")
+                }
+                if canDelete {
+                    Button(role: .destructive) {
+                        pendingDeletePack = pack
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
                 }
             }
-        } else {
-            tile
         }
+    }
+
+    private func packInfoMessage(_ pack: Pack) -> String {
+        var lines: [String] = []
+        lines.append("ID: \(pack.name)")
+        if !pack.author.isEmpty {
+            lines.append("Author: \(pack.author)")
+        }
+        lines.append("Version: \(pack.version)")
+        let visibleCount = pack.items.filter { !$0.readOnly }.count
+        lines.append("Items: \(visibleCount)")
+        return lines.joined(separator: "\n")
     }
 
     private func deletePack(_ name: String) {

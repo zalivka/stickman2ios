@@ -81,6 +81,7 @@ nonisolated struct Pack {
 
     var name: String
     var humanName: String
+    var author: String
     var version: Int
     var defScale: CGFloat
     var editableItems: Bool
