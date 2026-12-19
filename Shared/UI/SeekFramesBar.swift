@@ -14,9 +14,8 @@ struct SeekFramesBar: View {
     static let minimapCenterX: CGFloat = 10
     static let minimapVerticalInset: CGFloat = 20
     static let dotCenterX: CGFloat = 36
-    static let windowScrubHoldDuration: CFTimeInterval = 0.35
+    static let windowScrubHoldDuration: CFTimeInterval = 0.5
     static let windowScrubHoldSlop: CGFloat = 8
-    static let calloutOffset: CGFloat = 12
     static let idleColor = Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255)
     static let currentColor = Color(red: 0, green: 0x82 / 255, blue: 1)
 
@@ -30,10 +29,11 @@ struct SeekFramesBar: View {
     var showsBackdrop: Bool = false
 
     @State private var scrubState: WindowScrubState?
+    @State private var lastKnownWindow: Int?
+    public static let windowSwitchHaptic = UISelectionFeedbackGenerator()
 
     private struct WindowScrubState: Equatable {
-        let startY: CGFloat
-        let startWindow: Int
+        let offsetInWindow: Int
         var currentY: CGFloat
     }
 
@@ -62,7 +62,7 @@ struct SeekFramesBar: View {
                             width: Self.markWidth,
                             height: Self.markHeight
                         )
-                        context.fill(Path(markRect), with: .color(markColor.opacity(dotOpacity)))
+                        context.fill(Path(markRect), with: .color(markColor))
                     }
 
                     let rect = CGRect(
@@ -185,6 +185,27 @@ struct SeekFramesBar: View {
             }
             .onChange(of: proxy.size.height, initial: true) { _, height in
                 pageWindow?.size = Self.windowSize(height: height)
+                let size = max(Self.windowSize(height: height), 1)
+                let count = Self.windowCount(frameCount: frameCount, windowSize: size)
+                lastKnownWindow = count > 1 ? min(max(currentIndex / size, 0), count - 1) : nil
+            }
+            .onChange(of: currentIndex) { _, newIndex in
+                let size = max(layout.windowSize, 1)
+                guard windowCount > 1 else {
+                    lastKnownWindow = nil
+                    return
+                }
+                let newWindow = min(max(newIndex / size, 0), windowCount - 1)
+                if let prevWindow = lastKnownWindow, prevWindow != newWindow {
+                    Self.windowSwitchHaptic.selectionChanged()
+                    Self.windowSwitchHaptic.prepare()
+                }
+                lastKnownWindow = newWindow
+            }
+            .onChange(of: frameCount) { _, newCount in
+                let size = max(layout.windowSize, 1)
+                let count = Self.windowCount(frameCount: newCount, windowSize: size)
+                lastKnownWindow = count > 1 ? min(max(currentIndex / size, 0), count - 1) : nil
             }
         }
         .frame(width: Self.barWidth)
@@ -218,8 +239,7 @@ struct SeekFramesBar: View {
             spanContext.clip(to: trackPath)
             let bandH = max(trackHeight / CGFloat(totalSlots), 1)
             for idx in 0..<frameCount {
-                let tint = stickStyle?(idx).color ?? stripeColor?(idx)
-                guard let tint else { continue }
+                guard let tint = stickStyle?(idx).color else { continue }
                 let y = trackTop + (CGFloat(idx) / CGFloat(totalSlots)) * trackHeight
                 let bandRect = CGRect(x: trackX, y: y, width: trackWidth, height: ceil(bandH))
                 spanContext.fill(Path(bandRect), with: .color(tint.opacity(0.85)))
@@ -254,34 +274,34 @@ struct SeekFramesBar: View {
         let layout = Self.layout(frameCount: frameCount, currentIndex: currentIndex, height: height)
         let windowCount = Self.windowCount(frameCount: frameCount, windowSize: layout.windowSize)
         guard windowCount > 1 else { return }
-        let startWindow = min(max(currentIndex / layout.windowSize, 0), windowCount - 1)
-        scrubState = WindowScrubState(startY: y, startWindow: startWindow, currentY: y)
+        let offsetInWindow = currentIndex % layout.windowSize
+        scrubState = WindowScrubState(offsetInWindow: offsetInWindow, currentY: y)
+        let targetWindow = Self.scrubbedWindowIndex(atY: y, windowCount: windowCount, height: height)
+        lastKnownWindow = targetWindow
+        let targetFrame = min(targetWindow * layout.windowSize + offsetInWindow, frameCount - 1)
+        if currentIndex != targetFrame {
+            currentIndex = targetFrame
+        }
     }
 
-    /// Returns `true` when the active window index changed so the caller can fire selection haptics.
-    private func updateWindowScrub(atY y: CGFloat, height: CGFloat) -> Bool {
-        guard var scrub = scrubState else { return false }
+    private func updateWindowScrub(atY y: CGFloat, height: CGFloat) {
+        guard var scrub = scrubState else { return }
         scrub.currentY = y
         scrubState = scrub
 
         let layout = Self.layout(frameCount: frameCount, currentIndex: currentIndex, height: height)
         let windowCount = Self.windowCount(frameCount: frameCount, windowSize: layout.windowSize)
-        guard windowCount > 1 else { return false }
+        guard windowCount > 1 else { return }
 
-        let oldWindow = currentIndex / layout.windowSize
         let targetWindow = Self.scrubbedWindowIndex(
             atY: y,
-            startY: scrub.startY,
-            startWindow: scrub.startWindow,
             windowCount: windowCount,
             height: height
         )
-        let offsetInWindow = currentIndex % layout.windowSize
-        let targetFrame = min(targetWindow * layout.windowSize + offsetInWindow, frameCount - 1)
+        let targetFrame = min(targetWindow * layout.windowSize + scrub.offsetInWindow, frameCount - 1)
         if currentIndex != targetFrame {
             currentIndex = targetFrame
         }
-        return targetWindow != oldWindow
     }
 
     private static func drawLabel(
@@ -347,36 +367,19 @@ struct SeekFramesBar: View {
         return (frameCount + windowSize - 1) / windowSize
     }
 
-    /// Relative-anchored window mapping so entering window-scrub mode at `startY`
-    /// never teleports away from `startWindow` before the finger moves, while still
-    /// reaching window `0` at the top edge and `windowCount - 1` at the bottom edge.
+    /// Direct 1:1 mapping onto the minimap track so each window slot matches
+    /// its drawn band in `drawMinimap` and the thumb tracks the finger directly.
     static func scrubbedWindowIndex(
         atY y: CGFloat,
-        startY: CGFloat,
-        startWindow: Int,
         windowCount: Int,
         height: CGFloat
     ) -> Int {
         guard windowCount > 1 else { return 0 }
-        let clampedStartWindow = min(max(startWindow, 0), windowCount - 1)
-        let topEdge = verticalPad + 8
-        let bottomEdge = max(height - verticalPad - 8, topEdge + 1)
-        let anchorY = min(max(startY, topEdge), bottomEdge)
-        let clampedY = min(max(y, topEdge), bottomEdge)
-
-        let rawWindow: CGFloat
-        if abs(clampedY - anchorY) < 1 {
-            rawWindow = CGFloat(clampedStartWindow)
-        } else if clampedY < anchorY {
-            let spanUp = max(anchorY - topEdge, 1)
-            let fractionUp = (anchorY - clampedY) / spanUp
-            rawWindow = CGFloat(clampedStartWindow) * (1 - fractionUp)
-        } else {
-            let spanDown = max(bottomEdge - anchorY, 1)
-            let fractionDown = (clampedY - anchorY) / spanDown
-            rawWindow = CGFloat(clampedStartWindow) + fractionDown * CGFloat(windowCount - 1 - clampedStartWindow)
-        }
-        return min(max(Int(rawWindow.rounded()), 0), windowCount - 1)
+        let trackTop = minimapVerticalInset
+        let trackHeight = max(height - 2 * minimapVerticalInset, 1)
+        let windowSlotH = trackHeight / CGFloat(windowCount)
+        let rawIndex = Int(floor((y - trackTop) / windowSlotH))
+        return min(max(rawIndex, 0), windowCount - 1)
     }
 
     static func stickY(index: Int, windowSize: Int) -> CGFloat {
@@ -506,7 +509,7 @@ private struct FramesBarTouchOverlay: UIViewRepresentable {
     var onSelectY: (CGFloat) -> Void
     var onDoubleTap: () -> Void
     var onBeginWindowScrub: (CGFloat) -> Void
-    var onUpdateWindowScrub: (CGFloat) -> Bool
+    var onUpdateWindowScrub: (CGFloat) -> Void
     var onEndWindowScrub: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -539,7 +542,7 @@ private struct FramesBarTouchOverlay: UIViewRepresentable {
         var onSelectY: (CGFloat) -> Void = { _ in }
         var onDoubleTap: () -> Void = {}
         var onBeginWindowScrub: (CGFloat) -> Void = { _ in }
-        var onUpdateWindowScrub: (CGFloat) -> Bool = { _ in false }
+        var onUpdateWindowScrub: (CGFloat) -> Void = { _ in }
         var onEndWindowScrub: () -> Void = {}
 
         private var startY: CGFloat = 0
@@ -549,7 +552,6 @@ private struct FramesBarTouchOverlay: UIViewRepresentable {
         private var isWindowScrubbing = false
 
         private let entryHaptic = UIImpactFeedbackGenerator(style: .heavy)
-        private let selectionHaptic = UISelectionFeedbackGenerator()
         private let exitHaptic = UIImpactFeedbackGenerator(style: .light)
 
         @objc func handlePress(_ gesture: UILongPressGestureRecognizer) {
@@ -563,10 +565,7 @@ private struct FramesBarTouchOverlay: UIViewRepresentable {
                 scheduleHoldTimerIfEligible()
             case .changed:
                 if isWindowScrubbing {
-                    if onUpdateWindowScrub(y) {
-                        selectionHaptic.selectionChanged()
-                        selectionHaptic.prepare()
-                    }
+                    onUpdateWindowScrub(y)
                 } else {
                     if abs(y - startY) >= SeekFramesBar.windowScrubHoldSlop {
                         cancelHoldTimer()
@@ -605,7 +604,7 @@ private struct FramesBarTouchOverlay: UIViewRepresentable {
             cancelHoldTimer()
             guard canEnterWindowScrub else { return }
             entryHaptic.prepare()
-            selectionHaptic.prepare()
+            SeekFramesBar.windowSwitchHaptic.prepare()
             exitHaptic.prepare()
 
             let timer = DispatchSource.makeTimerSource(queue: .main)
@@ -619,7 +618,7 @@ private struct FramesBarTouchOverlay: UIViewRepresentable {
                 self.isWindowScrubbing = true
                 self.lastTapTime = 0
                 self.entryHaptic.impactOccurred(intensity: 0.9)
-                self.selectionHaptic.prepare()
+                SeekFramesBar.windowSwitchHaptic.prepare()
                 self.onBeginWindowScrub(self.currentY)
             }
             holdTimer = timer
