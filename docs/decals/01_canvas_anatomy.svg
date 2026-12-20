@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1040" height="460" viewBox="0 0 1040 460">
+  <title>What a Canvas Is: Bone-Local Layer Stack</title>
+  <desc>A decal canvas is a transparent drawing plane anchored to an existing bone's local coordinate system. Painting on it leaves the original bone artwork clean and follows every bone transform automatically.</desc>
+  <defs>
+    <pattern id="checker" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#ffffff"/>
+      <rect width="8" height="8" fill="#e6eef3"/>
+      <rect x="8" y="8" width="8" height="8" fill="#e6eef3"/>
+    </pattern>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1 L10 5 L0 9 Z" fill="#0f766e"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1 L10 5 L0 9 Z" fill="#64748b"/>
+    </marker>
+
+    <!-- Sword artwork in bone-local coordinates: start=(0,0), tip=(250,0) -->
+    <g id="sword-art" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round">
+      <!-- Blade -->
+      <path fill="#b8ccd9" d="M0 -18 L208 -18 L250 0 L208 18 L0 18 Z"/>
+      <path fill="#f4f9fc" stroke="none" d="M2 -16 L206 -16 L245 0 L2 0 Z"/>
+      <line x1="8" y1="0" x2="210" y2="0" stroke="#7c96a8" stroke-width="1.5"/>
+      <!-- Guard -->
+      <rect x="-10" y="-34" width="16" height="68" rx="4" fill="#eab308"/>
+      <!-- Grip -->
+      <rect x="-66" y="-8" width="56" height="16" rx="3" fill="#7c4a2d"/>
+      <path d="M-54 -8 L-58 8 M-40 -8 L-44 8 M-26 -8 L-30 8" stroke="#f59e0b" stroke-width="2"/>
+      <!-- Pommel -->
+      <circle cx="-72" cy="0" r="11" fill="#eab308"/>
+    </g>
+
+    <!-- Decal artwork in the EXACT SAME bone-local coordinates -->
+    <g id="blood-decal">
+      <path fill="#be123c" fill-opacity="0.92" d="M142 -16 L207 -16 L242 -1 Q220 -2 209 9 L191 16 L184 5 L164 11 L172 1 L138 -3 L156 -8 Z"/>
+      <circle cx="128" cy="5" r="5" fill="#be123c" fill-opacity="0.9"/>
+      <circle cx="149" cy="13" r="3" fill="#be123c" fill-opacity="0.9"/>
+      <circle cx="110" cy="-7" r="2.8" fill="#be123c" fill-opacity="0.85"/>
+      <!-- Drip extending slightly outside blade (possible when Stay inside = OFF) -->
+      <path fill="#9f1239" d="M196 15 Q202 28 196 34 Q190 28 196 15 Z"/>
+    </g>
+
+    <!-- Bone axis from point A (0,0) to point B (250,0) -->
+    <g id="bone-axis">
+      <line x1="0" y1="0" x2="250" y2="0" stroke="#0f766e" stroke-width="2" stroke-dasharray="6 4"/>
+      <circle cx="0" cy="0" r="5" fill="#ffffff" stroke="#0f766e" stroke-width="2.5"/>
+      <circle cx="250" cy="0" r="5" fill="#0f766e"/>
+    </g>
+
+    <g id="sword-with-decal">
+      <use xlink:href="#sword-art"/>
+      <use xlink:href="#blood-decal"/>
+    </g>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1040" height="460" rx="16" fill="#f8fafc"/>
+  <rect x="0.75" y="0.75" width="1038.5" height="458.5" rx="16" fill="none" stroke="#dbe3ec" stroke-width="1.5"/>
+
+  <!-- Left panel: Bone-local stack -->
+  <g font-family="Helvetica, Arial, sans-serif" fill="#0f172a">
+    <text x="28" y="38" font-size="19" font-weight="bold">1. Inside the bone (bone-local space)</text>
+    <text x="28" y="59" font-size="13" fill="#475569">Both layers share the exact same bone origin, angle, scale, mirror, and stretch.</text>
+
+    <!-- Layer B: Decal Canvas -->
+    <rect x="28" y="78" width="464" height="154" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="44" y="102" font-size="13" font-weight="bold" fill="#0f766e">LAYER 2 &#x2014; Decal Canvas (scene-local, per item instance)</text>
+    <text x="44" y="119" font-size="12" fill="#64748b">Transparent overlay stored as cropped PNG + bone-local (xOffset, yOffset)</text>
+
+    <g transform="translate(136 172)">
+      <!-- Logical infinite drawing area hint -->
+      <rect x="-92" y="-44" width="368" height="88" rx="6" fill="url(#checker)" stroke="#94a3b8" stroke-dasharray="4 4"/>
+      <!-- Cropped storage bbox around blood strokes -->
+      <rect x="102" y="-22" width="146" height="62" rx="4" fill="none" stroke="#be123c" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <use xlink:href="#blood-decal"/>
+      <use xlink:href="#bone-axis"/>
+      <text x="175" y="-26" font-size="11" fill="#be123c" text-anchor="middle" font-weight="bold">stored cropped PNG</text>
+      <text x="0" y="32" font-size="11" fill="#0f766e" text-anchor="middle">start (0,0)</text>
+      <text x="250" y="32" font-size="11" fill="#0f766e" text-anchor="middle">end</text>
+    </g>
+
+    <!-- Plus connector -->
+    <circle cx="260" cy="246" r="13" fill="#0f766e"/>
+    <text x="260" y="251" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">+</text>
+
+    <!-- Layer A: Base Artwork -->
+    <rect x="28" y="260" width="464" height="148" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="44" y="284" font-size="13" font-weight="bold" fill="#334155">LAYER 1 &#x2014; Base Artwork (pack or custom .ati, untouched)</text>
+    <text x="44" y="301" font-size="12" fill="#64748b">Original sword PNG stays clean; other sword instances never see the stain</text>
+
+    <g transform="translate(136 352)">
+      <use xlink:href="#sword-art"/>
+      <use xlink:href="#bone-axis"/>
+    </g>
+
+    <text x="28" y="434" font-size="12" fill="#475569">Rendered in bone order (by edge weight): foreground limbs naturally occlude a torso decal.</text>
+  </g>
+
+  <!-- Vertical divider -->
+  <line x1="518" y1="24" x2="518" y2="436" stroke="#dbe3ec" stroke-width="1.5"/>
+
+  <!-- Right panel: Composited result in scene space -->
+  <g font-family="Helvetica, Arial, sans-serif" fill="#0f172a">
+    <text x="544" y="38" font-size="19" font-weight="bold">2. What the animator sees on stage</text>
+    <text x="544" y="59" font-size="13" fill="#475569">Move, rotate, scale, flip, or tween — the stain rides along.</text>
+
+    <!-- Pose A: Impact frame -->
+    <rect x="544" y="78" width="468" height="122" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="560" y="101" font-size="13" font-weight="bold" fill="#334155">Frame 6 &#x2014; Impact (user paints blood directly in scene)</text>
+    <g transform="translate(656 146)">
+      <use xlink:href="#sword-with-decal"/>
+      <use xlink:href="#bone-axis" opacity="0.45"/>
+    </g>
+
+    <!-- Pose B: Later transformed & flipped/rotated pose -->
+    <rect x="544" y="216" width="468" height="192" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="560" y="239" font-size="13" font-weight="bold" fill="#334155">Frame 12 &#x2014; Rotated, scaled, tweened (or flipped)</text>
+    <text x="560" y="256" font-size="12" fill="#64748b">Same bone transform matrix applied to both Layer 1 and Layer 2</text>
+
+    <!-- Rotated & slightly scaled down -->
+    <g transform="translate(646 350) rotate(-26) scale(0.86)">
+      <use xlink:href="#sword-with-decal"/>
+    </g>
+
+    <!-- Flipped & smaller hint -->
+    <g transform="translate(954 328) rotate(14) scale(-0.62 0.62)">
+      <use xlink:href="#sword-with-decal"/>
+    </g>
+    <text x="900" y="388" font-size="11" fill="#64748b" text-anchor="middle">unit.flipped = true</text>
+
+    <text x="544" y="434" font-size="12" fill="#0f766e" font-weight="bold">No separate overlay unit, no slave attachment, no second motion tween.</text>
+  </g>
+</svg>

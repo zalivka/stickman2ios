@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="520" viewBox="0 0 1040 520">
+  <title>Decal Timeline Semantics: Carry Forward, Cumulative Edits, Clean, and Tweens</title>
+  <desc>Timeline showing how blood stains persist onward from the authored frame, how later edits build cumulatively without altering earlier frames, how Clean works on a frame or range, and how motion tweens remain untouched.</desc>
+  <defs>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 1 L10 5 L0 9 Z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <rect width="1040" height="520" rx="16" fill="#f8fafc"/>
+  <rect x="0.75" y="0.75" width="1038.5" height="518.5" rx="16" fill="none" stroke="#dbe3ec" stroke-width="1.5"/>
+
+  <g font-family="Helvetica, Arial, sans-serif" fill="#0f172a">
+    <text x="28" y="36" font-size="19" font-weight="bold">Timeline Semantics: Persistence, Cumulative Painting &amp; Clean</text>
+    <text x="28" y="57" font-size="13" fill="#475569">Appearance is stored per frame (discrete snapshots) and carried forward automatically. Motion tweens stay completely independent.</text>
+
+    <!-- Frame header row -->
+    <!-- 8 columns: F1..F8, x starts at 160, col width 105 -->
+    <g font-size="12" font-weight="bold" fill="#475569" text-anchor="middle">
+      <text x="210" y="92">F1</text>
+      <text x="315" y="92">F2</text>
+      <text x="420" y="92">F3</text>
+      <text x="525" y="92">F4</text>
+      <text x="630" y="92">F5</text>
+      <text x="735" y="92">F6</text>
+      <text x="840" y="92">F7</text>
+      <text x="945" y="92">F8</text>
+    </g>
+
+    <!-- Motion tween bar spanning F1..F8 -->
+    <text x="28" y="122" font-size="12.5" font-weight="bold" fill="#1d4ed8">Motion tween</text>
+    <text x="28" y="138" font-size="11" fill="#64748b">(sword swing)</text>
+    <rect x="165" y="106" width="825" height="28" rx="8" fill="#dbeafe" stroke="#60a5fa" stroke-width="1.2"/>
+    <text x="577" y="124" font-size="12" font-weight="bold" fill="#1e40af" text-anchor="middle">Continuous UnitTween span F1 &#x2192; F8 (never broken by painting or cleaning decals)</text>
+
+    <!-- Scenario 1: Paint on F3 -> carries forward -->
+    <text x="28" y="178" font-size="12.5" font-weight="bold" fill="#0f172a">Step 1: Paint</text>
+    <text x="28" y="194" font-size="11" fill="#64748b">Blood A on F3</text>
+    <!-- F1, F2 clean -->
+    <rect x="165" y="160" width="94" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="212" y="186" font-size="12" fill="#64748b" text-anchor="middle">Clean</text>
+    <rect x="270" y="160" width="94" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="317" y="186" font-size="12" fill="#64748b" text-anchor="middle">Clean</text>
+    <!-- F3 authored A -->
+    <rect x="375" y="160" width="94" height="44" rx="8" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+    <text x="422" y="179" font-size="12" font-weight="bold" fill="#9f1239" text-anchor="middle">Stain A</text>
+    <text x="422" y="195" font-size="10.5" fill="#be123c" text-anchor="middle">authored</text>
+    <!-- F4..F8 propagated A -->
+    <rect x="480" y="160" width="94" height="44" rx="8" fill="#fff1f2" stroke="#fda4af"/>
+    <text x="527" y="186" font-size="12" fill="#be123c" text-anchor="middle">Stain A</text>
+    <rect x="585" y="160" width="94" height="44" rx="8" fill="#fff1f2" stroke="#fda4af"/>
+    <text x="632" y="186" font-size="12" fill="#be123c" text-anchor="middle">Stain A</text>
+    <rect x="690" y="160" width="94" height="44" rx="8" fill="#fff1f2" stroke="#fda4af"/>
+    <text x="737" y="186" font-size="12" fill="#be123c" text-anchor="middle">Stain A</text>
+    <rect x="795" y="160" width="94" height="44" rx="8" fill="#fff1f2" stroke="#fda4af"/>
+    <text x="842" y="186" font-size="12" fill="#be123c" text-anchor="middle">Stain A</text>
+    <rect x="900" y="160" width="94" height="44" rx="8" fill="#fff1f2" stroke="#fda4af"/>
+    <text x="947" y="186" font-size="12" fill="#be123c" text-anchor="middle">Stain A</text>
+
+    <!-- Scenario 2: Cumulative paint on F5 -->
+    <text x="28" y="246" font-size="12.5" font-weight="bold" fill="#0f172a">Step 2: Add</text>
+    <text x="28" y="262" font-size="11" fill="#64748b">Scratch B on F5</text>
+    <rect x="165" y="228" width="94" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="212" y="254" font-size="12" fill="#64748b" text-anchor="middle">Clean</text>
+    <rect x="270" y="228" width="94" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="317" y="254" font-size="12" fill="#64748b" text-anchor="middle">Clean</text>
+    <rect x="375" y="228" width="94" height="44" rx="8" fill="#fff1f2" stroke="#fda4af"/>
+    <text x="422" y="254" font-size="12" fill="#be123c" text-anchor="middle">Stain A</text>
+    <rect x="480" y="228" width="94" height="44" rx="8" fill="#fff1f2" stroke="#fda4af"/>
+    <text x="527" y="254" font-size="12" fill="#be123c" text-anchor="middle">Stain A</text>
+    <!-- F5 authored A+B -->
+    <rect x="585" y="228" width="94" height="44" rx="8" fill="#fecdd3" stroke="#9f1239" stroke-width="2"/>
+    <text x="632" y="247" font-size="12" font-weight="bold" fill="#881337" text-anchor="middle">A + B</text>
+    <text x="632" y="263" font-size="10.5" fill="#9f1239" text-anchor="middle">authored</text>
+    <!-- F6..F8 propagated A+B -->
+    <rect x="690" y="228" width="94" height="44" rx="8" fill="#ffe4e6" stroke="#fb7185"/>
+    <text x="737" y="254" font-size="12" fill="#9f1239" text-anchor="middle">A + B</text>
+    <rect x="795" y="228" width="94" height="44" rx="8" fill="#ffe4e6" stroke="#fb7185"/>
+    <text x="842" y="254" font-size="12" fill="#9f1239" text-anchor="middle">A + B</text>
+    <rect x="900" y="228" width="94" height="44" rx="8" fill="#ffe4e6" stroke="#fb7185"/>
+    <text x="947" y="254" font-size="12" fill="#9f1239" text-anchor="middle">A + B</text>
+
+    <!-- Scenario 3: Clean button -->
+    <text x="28" y="314" font-size="12.5" font-weight="bold" fill="#0f172a">Step 3: Clean</text>
+    <text x="28" y="330" font-size="11" fill="#64748b">F7..F8 (or F7&#x2192;)</text>
+    <rect x="165" y="296" width="94" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="212" y="322" font-size="12" fill="#64748b" text-anchor="middle">Clean</text>
+    <rect x="270" y="296" width="94" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="317" y="322" font-size="12" fill="#64748b" text-anchor="middle">Clean</text>
+    <rect x="375" y="296" width="94" height="44" rx="8" fill="#fff1f2" stroke="#fda4af"/>
+    <text x="422" y="322" font-size="12" fill="#be123c" text-anchor="middle">Stain A</text>
+    <rect x="480" y="296" width="94" height="44" rx="8" fill="#fff1f2" stroke="#fda4af"/>
+    <text x="527" y="322" font-size="12" fill="#be123c" text-anchor="middle">Stain A</text>
+    <rect x="585" y="296" width="94" height="44" rx="8" fill="#ffe4e6" stroke="#fb7185"/>
+    <text x="632" y="322" font-size="12" fill="#9f1239" text-anchor="middle">A + B</text>
+    <rect x="690" y="296" width="94" height="44" rx="8" fill="#ffe4e6" stroke="#fb7185"/>
+    <text x="737" y="322" font-size="12" fill="#9f1239" text-anchor="middle">A + B</text>
+    <!-- F7..F8 cleaned -->
+    <rect x="795" y="296" width="94" height="44" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="2" stroke-dasharray="5 3"/>
+    <text x="842" y="315" font-size="12" font-weight="bold" fill="#047857" text-anchor="middle">Clean</text>
+    <text x="842" y="331" font-size="10.5" fill="#059669" text-anchor="middle">cleared</text>
+    <rect x="900" y="296" width="94" height="44" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="2" stroke-dasharray="5 3"/>
+    <text x="947" y="315" font-size="12" font-weight="bold" fill="#047857" text-anchor="middle">Clean</text>
+    <text x="947" y="331" font-size="10.5" fill="#059669" text-anchor="middle">cleared</text>
+
+    <!-- In-between playback row -->
+    <text x="28" y="388" font-size="12.5" font-weight="bold" fill="#0f766e">Playback / Export</text>
+    <text x="28" y="404" font-size="11" fill="#64748b">(with interframes)</text>
+    <!-- Spans between frames -->
+    <rect x="165" y="370" width="204" height="36" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+    <text x="267" y="392" font-size="11.5" fill="#475569" text-anchor="middle">F1..F2&#x2192;F3: Clean</text>
+
+    <rect x="375" y="370" width="204" height="36" rx="6" fill="#fff1f2" stroke="#fda4af"/>
+    <text x="477" y="392" font-size="11.5" fill="#be123c" text-anchor="middle">F3..F4&#x2192;F5: holds Stain A</text>
+
+    <rect x="585" y="370" width="204" height="36" rx="6" fill="#ffe4e6" stroke="#fb7185"/>
+    <text x="687" y="392" font-size="11.5" fill="#9f1239" text-anchor="middle">F5..F6&#x2192;F7: holds A + B</text>
+
+    <rect x="795" y="370" width="199" height="36" rx="6" fill="#ecfdf5" stroke="#6ee7b7"/>
+    <text x="894" y="392" font-size="11.5" fill="#047857" text-anchor="middle">F7&#x2192;F8: Clean</text>
+
+    <!-- Bottom rule box -->
+    <rect x="28" y="426" width="984" height="72" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="44" y="450" font-size="12.5" font-weight="bold" fill="#0f172a">Propagation stop rule (when editing in the middle of an existing timeline):</text>
+    <text x="44" y="470" font-size="12" fill="#475569">Painting on frame K writes the new decal ID onto K and every following frame still holding K's previous decal ID, stopping at the next</text>
+    <text x="44" y="487" font-size="12" fill="#475569">explicitly different decal (or end of scene). Editing F4 in Step 2 updates F4 only; F5..F6 keep A+B and F7..F8 stay Clean.</text>
+  </g>
+</svg>

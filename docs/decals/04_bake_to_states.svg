@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="450" viewBox="0 0 1040 450">
+  <title>Promoting Scene Decals into Reusable Item States (.ati)</title>
+  <desc>Shows how scene-local decals on a bone can be baked into numbered asset states of an existing or cloned custom item so they become reusable across scenes and playable via FBFAnimation.</desc>
+  <defs>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 1 L10 5 L0 9 Z" fill="#0f766e"/>
+    </marker>
+    <g id="sw-sm" stroke="#1e293b" stroke-width="2" stroke-linejoin="round">
+      <path fill="#b8ccd9" d="M0 -10 L108 -10 L130 0 L108 10 L0 10 Z"/>
+      <rect x="-6" y="-18" width="9" height="36" rx="2" fill="#eab308"/>
+      <rect x="-32" y="-4.5" width="26" height="9" rx="2" fill="#7c4a2d"/>
+    </g>
+    <g id="st1">
+      <path fill="#be123c" d="M84 -9 L109 -9 L126 -1 L108 9 L96 8 L88 2 Z"/>
+    </g>
+    <g id="st2">
+      <path fill="#be123c" d="M52 -9 L109 -9 L126 -1 L108 9 L70 9 L60 2 Z"/>
+      <path fill="#9f1239" d="M98 10 Q102 18 98 22 Q94 18 98 10 Z"/>
+    </g>
+  </defs>
+
+  <rect width="1040" height="450" rx="16" fill="#f8fafc"/>
+  <rect x="0.75" y="0.75" width="1038.5" height="448.5" rx="16" fill="none" stroke="#dbe3ec" stroke-width="1.5"/>
+
+  <g font-family="Helvetica, Arial, sans-serif" fill="#0f172a">
+    <text x="28" y="36" font-size="19" font-weight="bold">Converting Scene Decals into Item Asset States (Bake to Item)</text>
+    <text x="28" y="57" font-size="13" fill="#475569">Because decals live in exact bone-local coordinates, baking them into item states is lossless — even for multi-frame damage or flame loops.</text>
+
+    <!-- Left box: Scene-local decals -->
+    <rect x="28" y="80" width="410" height="270" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+    <text x="46" y="106" font-size="14" font-weight="bold" fill="#334155">In Scene (.ats) &#x2014; temporary / scene-local</text>
+    <text x="46" y="124" font-size="12" fill="#64748b">Unique decals painted on bone 1&#x2192;2 of sword#1</text>
+
+    <!-- Row 1: Clean -->
+    <rect x="46" y="140" width="374" height="58" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="60" y="164" font-size="12" font-weight="bold" fill="#475569">F1..F2</text>
+    <text x="60" y="182" font-size="11" fill="#64748b">decalId = nil</text>
+    <g transform="translate(232 169)"><use href="#sw-sm"/></g>
+
+    <!-- Row 2: Decal #1 -->
+    <rect x="46" y="208" width="374" height="58" rx="8" fill="#fff1f2" stroke="#fda4af"/>
+    <text x="60" y="232" font-size="12" font-weight="bold" fill="#9f1239">F3..F4</text>
+    <text x="60" y="250" font-size="11" fill="#be123c">decalId = "d01"</text>
+    <g transform="translate(232 237)"><use href="#sw-sm"/><use href="#st1"/></g>
+
+    <!-- Row 3: Decal #2 -->
+    <rect x="46" y="276" width="374" height="58" rx="8" fill="#ffe4e6" stroke="#fb7185"/>
+    <text x="60" y="300" font-size="12" font-weight="bold" fill="#881337">F5..F6</text>
+    <text x="60" y="318" font-size="11" fill="#9f1239">decalId = "d02"</text>
+    <g transform="translate(232 305)"><use href="#sw-sm"/><use href="#st2"/></g>
+
+    <!-- Center arrow -->
+    <line x1="448" y1="215" x2="546" y2="215" stroke="#0f766e" stroke-width="3" marker-end="url(#arr-teal)"/>
+    <rect x="450" y="168" width="92" height="36" rx="8" fill="#0f766e"/>
+    <text x="496" y="185" font-size="11.5" font-weight="bold" fill="#ffffff" text-anchor="middle">Bake to</text>
+    <text x="496" y="198" font-size="11.5" font-weight="bold" fill="#ffffff" text-anchor="middle">Item States</text>
+    <text x="496" y="236" font-size="11" fill="#475569" text-anchor="middle">composite base</text>
+    <text x="496" y="250" font-size="11" fill="#475569" text-anchor="middle">+ decal PNG</text>
+
+    <!-- Right box: Resulting .ati states -->
+    <rect x="558" y="80" width="454" height="270" rx="12" fill="#ffffff" stroke="#0f766e" stroke-width="1.6"/>
+    <text x="576" y="106" font-size="14" font-weight="bold" fill="#0f766e">In Custom Item (@:sword.ati) &#x2014; reusable</text>
+    <text x="576" y="124" font-size="12" fill="#64748b">Ordinary EdgeAsset states in assets.xml (works on iOS + Android)</text>
+
+    <!-- State 0 -->
+    <rect x="576" y="140" width="418" height="58" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="590" y="164" font-size="12" font-weight="bold" fill="#0f172a">state = 0 (existing)</text>
+    <text x="590" y="182" font-size="11" fill="#64748b">clean blade PNG</text>
+    <g transform="translate(808 169)"><use href="#sw-sm"/></g>
+
+    <!-- State 1 -->
+    <rect x="576" y="208" width="418" height="58" rx="8" fill="#f0fdfa" stroke="#5eead4"/>
+    <text x="590" y="232" font-size="12" font-weight="bold" fill="#0f766e">state = 1 (new)</text>
+    <text x="590" y="250" font-size="11" fill="#0f766e">composite(base, d01)</text>
+    <g transform="translate(808 237)"><use href="#sw-sm"/><use href="#st1"/></g>
+
+    <!-- State 2 -->
+    <rect x="576" y="276" width="418" height="58" rx="8" fill="#f0fdfa" stroke="#5eead4"/>
+    <text x="590" y="300" font-size="12" font-weight="bold" fill="#0f766e">state = 2 (new)</text>
+    <text x="590" y="318" font-size="11" fill="#0f766e">composite(base, d02)</text>
+    <g transform="translate(808 305)"><use href="#sw-sm"/><use href="#st2"/></g>
+
+    <!-- Bottom decision note -->
+    <rect x="28" y="368" width="984" height="62" rx="10" fill="#fefce8" stroke="#fde047"/>
+    <text x="46" y="392" font-size="12.5" font-weight="bold" fill="#854d0e">Target item rule:</text>
+    <text x="164" y="392" font-size="12.5" fill="#713f12">Custom (@) item &#x2192; append states in place (or Save As).   Pack item &#x2192; clone to @ custom pack; never mutate pack.</text>
+    <text x="46" y="414" font-size="12" fill="#854d0e">Bonus: if the user painted 4 frames of a burning sword in scene, baking them yields 4 states ready for Bone-Scoped FBFAnimation looping.</text>
+  </g>
+</svg>

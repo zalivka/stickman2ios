@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="440" viewBox="0 0 1040 440">
+  <title>Stay Inside (Silhouette Clipping) and Edit Coordinate Mapping</title>
+  <desc>Shows how Stay Inside masks strokes against the targeted bone's base artwork alpha, and how scene-context painting maps screen pixels directly into bone-local space.</desc>
+  <defs>
+    <clipPath id="blade-clip">
+      <path d="M0 -18 L208 -18 L250 0 L208 18 L0 18 Z"/>
+    </clipPath>
+    <g id="sword-mini" stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round">
+      <path fill="#b8ccd9" d="M0 -18 L208 -18 L250 0 L208 18 L0 18 Z"/>
+      <path fill="#f4f9fc" stroke="none" d="M2 -16 L206 -16 L245 0 L2 0 Z"/>
+      <rect x="-10" y="-32" width="15" height="64" rx="4" fill="#eab308"/>
+      <rect x="-56" y="-8" width="46" height="16" rx="3" fill="#7c4a2d"/>
+      <circle cx="-62" cy="0" r="10" fill="#eab308"/>
+    </g>
+    <!-- Loose finger brush stroke across the blade -->
+    <g id="rough-stroke">
+      <path d="M126 -36 C158 -24 198 -28 228 -10 C244 2 222 24 192 34 C162 42 146 18 118 28" fill="none" stroke="#be123c" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+    </g>
+  </defs>
+
+  <rect width="1040" height="440" rx="16" fill="#f8fafc"/>
+  <rect x="0.75" y="0.75" width="1038.5" height="438.5" rx="16" fill="none" stroke="#dbe3ec" stroke-width="1.5"/>
+
+  <g font-family="Helvetica, Arial, sans-serif" fill="#0f172a">
+    <text x="28" y="38" font-size="19" font-weight="bold">Painting in Scene Context &amp; "Stay Inside" Masking</text>
+    <text x="28" y="59" font-size="13" fill="#475569">Paint directly over the posed sword on stage. Masking uses the bone's own artwork alpha, never the composited scene.</text>
+
+    <!-- Left card: Stay inside ON -->
+    <rect x="28" y="80" width="478" height="220" rx="12" fill="#ffffff" stroke="#0f766e" stroke-width="1.6"/>
+    <rect x="44" y="94" width="132" height="24" rx="12" fill="#0f766e"/>
+    <text x="110" y="110" font-size="12" font-weight="bold" fill="#ffffff" text-anchor="middle">Stay inside: ON</text>
+    <text x="188" y="110" font-size="12" fill="#475569">(default for existing items)</text>
+
+    <g transform="translate(132 184) rotate(-8)">
+      <!-- Ghost of overflowing finger stroke -->
+      <use href="#rough-stroke" opacity="0.18"/>
+      <use href="#sword-mini"/>
+      <!-- Clipped actual result -->
+      <g clip-path="url(#blade-clip)">
+        <use href="#rough-stroke"/>
+      </g>
+    </g>
+
+    <text x="44" y="256" font-size="12" fill="#334155">Faint ghost = user's sloppy finger gesture. Crisp red = masked to blade alpha.</text>
+    <text x="44" y="276" font-size="12" fill="#64748b">Best for: blood stains, scratches, dirt, tattoos, shirt logos, cracked armor.</text>
+
+    <!-- Right card: Stay inside OFF -->
+    <rect x="534" y="80" width="478" height="220" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <rect x="550" y="94" width="138" height="24" rx="12" fill="#334155"/>
+    <text x="619" y="110" font-size="12" font-weight="bold" fill="#ffffff" text-anchor="middle">Stay inside: OFF</text>
+    <text x="700" y="110" font-size="12" fill="#475569">(free overflow around bone)</text>
+
+    <g transform="translate(638 184) rotate(-8)">
+      <use href="#sword-mini"/>
+      <use href="#rough-stroke"/>
+      <!-- Flame / aura strokes outside blade -->
+      <path d="M180 -22 Q196 -46 210 -24 Q228 -44 238 -16" fill="none" stroke="#ea580c" stroke-width="5" stroke-linecap="round"/>
+      <path d="M188 20 Q196 42 188 46 Q180 42 188 20 Z" fill="#be123c"/>
+    </g>
+
+    <text x="550" y="256" font-size="12" fill="#334155">Strokes extend past the blade while still moving with the bone.</text>
+    <text x="550" y="276" font-size="12" fill="#64748b">Best for: blood drips, fire aura, sparks, sweat, electric arcs.</text>
+
+    <!-- Bottom bar: Occlusion rule & coordinate parity -->
+    <rect x="28" y="318" width="984" height="96" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.2"/>
+    <text x="46" y="344" font-size="14" font-weight="bold" fill="#1e3a8a">Two hard invariants for BonePaper integration</text>
+    <text x="46" y="367" font-size="12.5" fill="#1e40af">1. Clip against base bone alpha only — a foreground hand overlapping the blade must never punch a permanent hole in the stain.</text>
+    <text x="46" y="389" font-size="12.5" fill="#1e40af">2. Zero pixel shift on Done — reuse BonePaperPlacement (jointScreen, angle, mirror, pointsPerPixel) for a 1:1 drop-in.</text>
+  </g>
+</svg>
