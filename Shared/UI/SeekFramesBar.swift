@@ -14,6 +14,7 @@ struct SeekFramesBar: View {
     static let minimapCenterX: CGFloat = 10
     static let minimapVerticalInset: CGFloat = 20
     static let dotCenterX: CGFloat = 36
+    static let windowScrubPreviewDelay: CFTimeInterval = 0.15
     static let windowScrubHoldDuration: CFTimeInterval = 0.5
     static let windowScrubHoldSlop: CGFloat = 8
     static let idleColor = Color(red: 0x99 / 255, green: 0x99 / 255, blue: 0x99 / 255)
@@ -28,6 +29,7 @@ struct SeekFramesBar: View {
     var stripeColor: ((Int) -> Color?)? = nil
     var showsBackdrop: Bool = false
 
+    @State private var holdingForMinimap = false
     @State private var scrubState: WindowScrubState?
     @State private var lastKnownWindow: Int?
     public static let windowSwitchHaptic = UISelectionFeedbackGenerator()
@@ -42,7 +44,7 @@ struct SeekFramesBar: View {
         GeometryReader { proxy in
             let layout = Self.layout(frameCount: frameCount, currentIndex: currentIndex, height: proxy.size.height)
             let windowCount = Self.windowCount(frameCount: frameCount, windowSize: layout.windowSize)
-            Canvas { context, size in
+            FramesCanvas(expansion: holdingForMinimap ? 1 : 0) { context, size, expansion in
                 let idleCenterX = Self.horizontalPad + Self.idleDiameter / 2
                 let dotOpacity: Double = isWindowScrubbing ? 0.35 : 1.0
 
@@ -98,7 +100,7 @@ struct SeekFramesBar: View {
                         size: size,
                         layout: layout,
                         windowCount: windowCount,
-                        expanded: isWindowScrubbing
+                        expansion: isWindowScrubbing ? 1 : expansion
                     )
                 }
 
@@ -165,6 +167,12 @@ struct SeekFramesBar: View {
                     canEnterWindowScrub: windowCount > 1,
                     onSelectY: { selectNearest(atY: $0, height: proxy.size.height) },
                     onDoubleTap: onDoubleTap,
+                    onPreview: { active in
+                        let duration = Self.windowScrubHoldDuration - Self.windowScrubPreviewDelay
+                        withAnimation(active ? .linear(duration: duration) : .easeOut(duration: 0.12)) {
+                            holdingForMinimap = active
+                        }
+                    },
                     onBeginWindowScrub: { y in
                         beginWindowScrub(atY: y, height: proxy.size.height)
                     },
@@ -212,29 +220,45 @@ struct SeekFramesBar: View {
         .background(Color.clear)
     }
 
+    private struct FramesCanvas: View, Animatable {
+        var expansion: CGFloat
+        let draw: (inout GraphicsContext, CGSize, CGFloat) -> Void
+
+        var animatableData: CGFloat {
+            get { expansion }
+            set { expansion = newValue }
+        }
+
+        var body: some View {
+            Canvas { context, size in
+                draw(&context, size, expansion)
+            }
+        }
+    }
+
     private func drawMinimap(
         context: inout GraphicsContext,
         size: CGSize,
         layout: (windowSize: Int, visible: Range<Int>),
         windowCount: Int,
-        expanded: Bool
+        expansion: CGFloat
     ) {
         let trackTop = Self.minimapVerticalInset
         let trackHeight = max(size.height - 2 * Self.minimapVerticalInset, 1)
-        let trackWidth = expanded ? Self.minimapScrubWidth : Self.minimapIdleWidth
+        let trackWidth = Self.minimapIdleWidth + (Self.minimapScrubWidth - Self.minimapIdleWidth) * expansion
         let trackX: CGFloat = Self.minimapCenterX - trackWidth / 2
         let trackRect = CGRect(x: trackX, y: trackTop, width: trackWidth, height: trackHeight)
         let trackPath = Path(trackRect)
 
         context.fill(
             trackPath,
-            with: .color(Color.black.opacity(expanded ? 0.52 : 0.24))
+            with: .color(Color.black.opacity(0.24 + 0.28 * Double(expansion)))
         )
 
         let windowSlotH = trackHeight / CGFloat(windowCount)
         let totalSlots = max(windowCount * layout.windowSize, 1)
 
-        if expanded, frameCount >= 1 {
+        if scrubState != nil, frameCount >= 1 {
             var spanContext = context
             spanContext.clip(to: trackPath)
             let bandH = max(trackHeight / CGFloat(totalSlots), 1)
@@ -259,7 +283,7 @@ struct SeekFramesBar: View {
 
         context.fill(
             thumbPath,
-            with: .color(expanded ? Self.currentColor : Self.currentColor.opacity(0.85))
+            with: .color(Self.currentColor.opacity(0.85 + 0.15 * Double(expansion)))
         )
     }
 
@@ -508,6 +532,7 @@ private struct FramesBarTouchOverlay: UIViewRepresentable {
     var canEnterWindowScrub: Bool
     var onSelectY: (CGFloat) -> Void
     var onDoubleTap: () -> Void
+    var onPreview: (Bool) -> Void
     var onBeginWindowScrub: (CGFloat) -> Void
     var onUpdateWindowScrub: (CGFloat) -> Void
     var onEndWindowScrub: () -> Void
@@ -532,6 +557,7 @@ private struct FramesBarTouchOverlay: UIViewRepresentable {
         context.coordinator.canEnterWindowScrub = canEnterWindowScrub
         context.coordinator.onSelectY = onSelectY
         context.coordinator.onDoubleTap = onDoubleTap
+        context.coordinator.onPreview = onPreview
         context.coordinator.onBeginWindowScrub = onBeginWindowScrub
         context.coordinator.onUpdateWindowScrub = onUpdateWindowScrub
         context.coordinator.onEndWindowScrub = onEndWindowScrub
@@ -541,6 +567,7 @@ private struct FramesBarTouchOverlay: UIViewRepresentable {
         var canEnterWindowScrub = false
         var onSelectY: (CGFloat) -> Void = { _ in }
         var onDoubleTap: () -> Void = {}
+        var onPreview: (Bool) -> Void = { _ in }
         var onBeginWindowScrub: (CGFloat) -> Void = { _ in }
         var onUpdateWindowScrub: (CGFloat) -> Void = { _ in }
         var onEndWindowScrub: () -> Void = {}
@@ -607,14 +634,25 @@ private struct FramesBarTouchOverlay: UIViewRepresentable {
             SeekFramesBar.windowSwitchHaptic.prepare()
             exitHaptic.prepare()
 
+            let start = DispatchTime.now()
+            let deadline = start + SeekFramesBar.windowScrubHoldDuration
             let timer = DispatchSource.makeTimerSource(queue: .main)
-            timer.schedule(deadline: .now() + SeekFramesBar.windowScrubHoldDuration)
+            let preview = FeatureFlags.frameNavigationHints
+            timer.schedule(deadline: preview ? start + SeekFramesBar.windowScrubPreviewDelay : deadline)
             timer.setEventHandler { [weak self] in
-                guard let self else { return }
-                self.cancelHoldTimer()
-                guard abs(self.currentY - self.startY) < SeekFramesBar.windowScrubHoldSlop else {
+                guard let self, let timer = self.holdTimer else { return }
+                guard self.canEnterWindowScrub,
+                      abs(self.currentY - self.startY) < SeekFramesBar.windowScrubHoldSlop else {
+                    self.cancelHoldTimer()
                     return
                 }
+                if preview && DispatchTime.now() < deadline {
+                    self.onPreview(true)
+                    timer.schedule(deadline: deadline)
+                    return
+                }
+                timer.cancel()
+                self.holdTimer = nil
                 self.isWindowScrubbing = true
                 self.lastTapTime = 0
                 self.entryHaptic.impactOccurred(intensity: 0.9)
@@ -626,8 +664,10 @@ private struct FramesBarTouchOverlay: UIViewRepresentable {
         }
 
         private func cancelHoldTimer() {
+            guard holdTimer != nil || isWindowScrubbing else { return }
             holdTimer?.cancel()
             holdTimer = nil
+            if FeatureFlags.frameNavigationHints { onPreview(false) }
         }
     }
 }

@@ -13,6 +13,7 @@ struct AppSettingsSheet: View {
     @State private var showingPaywall = false
     @State private var toast = ""
     #if DEBUG
+    @State private var showingAdvancement = false
     @State private var ignoreBmSample: Bool
     @State private var monetizationEnabled: Bool
     @State private var exportOutroLogo: Bool
@@ -209,6 +210,14 @@ struct AppSettingsSheet: View {
     private var debugGroup: some View {
         let showTutorial = onTutorial != nil
         return VStack(spacing: 0) {
+            if FeatureFlags.frameNavigationHints {
+                linkRow("User Advancement", systemImage: "chevron.right", accessibilityLabel: "User Advancement", divider: true) {
+                    showingAdvancement = true
+                }
+                .sheet(isPresented: $showingAdvancement) {
+                    UserAdvancementDebugSheet()
+                }
+            }
             switchRow("Ignore bm sample", isOn: $ignoreBmSample, divider: true)
             switchRow(
                 "Monetization",

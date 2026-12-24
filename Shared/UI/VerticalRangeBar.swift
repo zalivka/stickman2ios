@@ -36,6 +36,9 @@ struct VerticalRangeBar: View {
     var tickColorForFrame: ((Int) -> Color)? = nil
     var onDoubleTap: () -> Void = {}
 
+    #if DEBUG
+    @Environment(RangeCoach.self) private var rangeCoach: RangeCoach?
+    #endif
     @State private var dragRef = DragRef()
     @State private var dragRange: ClosedRange<Int>?
     @State private var dragCurrentIndex: Int?
@@ -63,6 +66,15 @@ struct VerticalRangeBar: View {
                 drawPin(context: context, size: size, frame: activeRange.lowerBound)
                 drawPin(context: context, size: size, frame: activeRange.upperBound)
             }
+            #if DEBUG
+            .overlay {
+                if let rangeCoach, frameCount > 1, axis == .vertical, rangeCoach.step.isPractice {
+                    let pin = bubbleCenter(from: trackPoint(frame: activeRange.upperBound, size: proxy.size))
+                    RangePracticeHint(step: rangeCoach.step, pin: pin, count: activeRange.count)
+                        .allowsHitTesting(false)
+                }
+            }
+            #endif
             .overlay {
                 RangeBarTouchOverlay(
                     onBegan: { handleDragBegan(at: $0, size: proxy.size) },

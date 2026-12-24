@@ -39,6 +39,9 @@ struct SceneEditorScreen: View {
     @State private var scene: StickmanScene
     @State private var assets: UnitAssets
     @State private var backgrounds: BackgroundAssets
+    #if DEBUG
+    @State private var rangeCoach = FeatureFlags.frameNavigationHints ? RangeCoach() : nil
+    #endif
     @State private var mode: DualNavigation.Mode = .frames
     @State private var range: ClosedRange<Int>
     @State private var showingPreview = false
@@ -407,6 +410,12 @@ struct SceneEditorScreen: View {
                     spotlightsNext: tutorialStep == .nextFrame,
                     nextPressToken: tutorialNextPress
                 )
+                #if DEBUG
+                .environment(rangeCoach)
+                .task(id: rangeCoach?.step) { await rangeCoach?.advanceAfterDelay() }
+                .onChange(of: scene.currentIndex) { _, _ in rangeCoach?.cancelDemo() }
+                .onChange(of: scene.frames.count) { _, _ in rangeCoach?.cancelDemo() }
+                #endif
             }
         }
         .animation(.easeInOut(duration: 0.2), value: showingMenu)
@@ -855,6 +864,9 @@ struct SceneEditorScreen: View {
     private func replaceScene(scene: StickmanScene, assets: UnitAssets, backgrounds: BackgroundAssets) {
         videoExport.cancel()
         undo.clear()
+        #if DEBUG
+        rangeCoach = FeatureFlags.frameNavigationHints ? RangeCoach() : nil
+        #endif
         self.scene = scene
         self.assets = assets
         self.backgrounds = backgrounds
@@ -2216,6 +2228,9 @@ struct SceneEditorScreen: View {
                 assets: assets,
                 frameIndices: rearrangeFrames
             )
+            #if DEBUG
+            rangeCoach?.inserted(item: item.makeFullName(), scene: scene, mode: mode)
+            #endif
         } catch {
             showToast(ItemLoadError.text(error))
         }

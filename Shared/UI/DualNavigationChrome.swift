@@ -24,6 +24,9 @@ struct DualNavigationChrome: View {
     /// Android `FullscreenHint` hole tap → `performClick`: each bump presses Next.
     var nextPressToken: Int = 0
 
+    #if DEBUG
+    @Environment(RangeCoach.self) private var rangeCoach: RangeCoach?
+    #endif
     @State private var pageWindow = SeekFramesPageWindow()
 
     var body: some View {
@@ -31,6 +34,18 @@ struct DualNavigationChrome: View {
             switch mode {
             case .frames:
                 framesColumn
+                #if DEBUG
+                    .overlay(alignment: .trailing) {
+                        if rangeCoach?.step == .preview, frameCount >= 3 {
+                            GhostRangePreview(frameCount: frameCount, index: currentIndex)
+                                .padding(.vertical, 24)
+                                .padding(.trailing, 16)
+                                .paddingBottomSafeArea()
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                #endif
             case .range:
                 VerticalRangeBar(
                     frameCount: frameCount,
@@ -39,6 +54,13 @@ struct DualNavigationChrome: View {
                     tickColorForFrame: rangeTickColor,
                     onDoubleTap: enterFrames
                 )
+                #if DEBUG
+                .onChange(of: range) { _, selection in
+                    if rangeCoach?.step == .drag, selection.count > 1 {
+                        rangeCoach?.step = .insert
+                    }
+                }
+                #endif
                 .padding(.top, 24)
                 .padding(.bottom, 24)
                 .padding(.trailing, 16)
@@ -79,6 +101,15 @@ struct DualNavigationChrome: View {
                 showsBackdrop: showsBackdrop
             )
             .frame(maxHeight: .infinity)
+            #if DEBUG
+            .opacity(rangeCoach?.step == .preview ? 0.12 : 1)
+            .overlay {
+                if let rangeCoach, rangeCoach.step.isDemo, rangeCoach.step != .preview {
+                    RangeTapHint(step: rangeCoach.step, index: currentIndex)
+                        .allowsHitTesting(false)
+                }
+            }
+            #endif
 
             navButton(idle: Self.nextIdle, pressed: Self.nextPressed, identifier: "frame_next", tap: next) {
                 currentIndex = SeekFramesBar.nextPage(
@@ -112,9 +143,15 @@ struct DualNavigationChrome: View {
     private func enterRange() {
         range = DualNavigation.defaultRange(current: currentIndex, frameCount: frameCount)
         mode = .range
+        #if DEBUG
+        if rangeCoach?.step.isDemo == true { rangeCoach?.step = .drag }
+        #endif
     }
 
     private func enterFrames() {
+        #if DEBUG
+        rangeCoach?.step = .idle
+        #endif
         mode = .frames
     }
 
