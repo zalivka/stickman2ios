@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="720" viewBox="0 0 1280 720">
+  <rect width="1280" height="720" fill="#303b49"/>
+  <image x="22" y="104" width="512" height="512" xlink:href="../../at_elements/chrome/outro_app_icon.png"/>
+  <text x="524" y="238" font-family="Arial, sans-serif" font-size="44" fill="#fff">Made with</text>
+  <g font-family="Arial, sans-serif" font-weight="bold" font-size="100" letter-spacing="-3" fill="#fff">
+    <text x="519" y="344">Drawing</text>
+    <text x="522" y="448">Cartoons <tspan fill="#75daff">PRO</tspan></text>
+  </g>
+</svg>
