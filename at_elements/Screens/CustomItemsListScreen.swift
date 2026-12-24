@@ -17,19 +17,19 @@ struct CustomItemsListScreen: View {
     @State private var copyName = ""
     @State private var copyError = ""
     @State private var shareItem: CustomItems.Item?
-    @State private var showingSlotsFullAlert = false
     @State private var pendingCopy: CustomItems.Item?
-    @State private var showingPaywall = false
+    @State private var paywallTrigger: PaywallTrigger?
     @State private var newHintToken = 0
     @State private var newHintVisible = false
     #if DEBUG
     @AppStorage(AppSettings.monetizationEnabledKey) private var debugMonetizationEnabled = AppSettings.defaultMonetizationEnabled
     @AppStorage(AppSettings.limitProjectSlotsKey) private var debugLimitProjectSlots = true
+    @AppStorage(Records.debugEarlyAdopterOverrideKey) private var debugEarlyAdopter = false
     #endif
 
     private var limitProjectSlots: Bool {
         #if DEBUG
-        let _ = (debugMonetizationEnabled, debugLimitProjectSlots)
+        let _ = (debugMonetizationEnabled, debugLimitProjectSlots, debugEarlyAdopter)
         #endif
         return AppSettings.limitProjectSlots
     }
@@ -98,14 +98,6 @@ struct CustomItemsListScreen: View {
         .sheet(item: $shareItem) { item in
             ActivityShareSheet(url: item.url)
         }
-        .alert("Need More Space?", isPresented: $showingSlotsFullAlert) {
-            Button("Upgrade to Pro") {
-                showingPaywall = true
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("You've reached the limit of \(AppSettings.defaultMaxCustomItems) custom items. Delete an item to make room, or upgrade to Pro to save unlimited custom items.")
-        }
         .alert("Last Free Slot", isPresented: Binding(
             get: { pendingCopy != nil },
             set: { if !$0 { pendingCopy = nil } }
@@ -117,7 +109,7 @@ struct CustomItemsListScreen: View {
             }
             Button("Upgrade to Pro") {
                 pendingCopy = nil
-                showingPaywall = true
+                paywallTrigger = .lastCustomItemSlot(max: FreeLimits.maxCustomItems, origin: "copy")
             }
             Button("Cancel", role: .cancel) {
                 pendingCopy = nil
@@ -125,8 +117,8 @@ struct CustomItemsListScreen: View {
         } message: {
             Text("This will use your last free custom-item slot. After duplicating, you must delete an item or upgrade to Pro to save a new one.")
         }
-        .sheet(isPresented: $showingPaywall) {
-            PaywallSheet(source: "item_slots_limit_copy")
+        .sheet(item: $paywallTrigger) { trigger in
+            PaywallSheet(trigger: trigger)
         }
     }
 
@@ -139,7 +131,7 @@ struct CustomItemsListScreen: View {
                     .foregroundStyle(.white.opacity(0.58))
                 Spacer(minLength: 0)
                 if limitProjectSlots {
-                    let maxSlots = AppSettings.defaultMaxCustomItems
+                    let maxSlots = FreeLimits.maxCustomItems
                     let isFull = items.count >= maxSlots
                     Text("\(items.count) / \(maxSlots) FREE")
                         .font(.system(size: 11, weight: .bold))
@@ -254,10 +246,14 @@ struct CustomItemsListScreen: View {
                 "items_count": items.count
             ])
             copyItem = nil
-            showingSlotsFullAlert = true
+            paywallTrigger = .customItemSlotsLimit(
+                used: items.count,
+                max: FreeLimits.maxCustomItems,
+                origin: "copy"
+            )
             return
         }
-        if AppSettings.limitProjectSlots, CustomItems.usesLastFreeSlot(name: copyName) {
+        if AppSettings.limitProjectSlots, FreeLimits.isEarlyAdopter, CustomItems.usesLastFreeSlot(name: copyName) {
             pendingCopy = item
             return
         }

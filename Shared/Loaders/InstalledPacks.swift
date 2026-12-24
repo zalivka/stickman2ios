@@ -69,6 +69,20 @@ nonisolated enum InstalledPacks {
         directory().appendingPathComponent("\(sysName).\(ext)")
     }
 
+    static func count() -> Int {
+        archives().count
+    }
+
+    /// True when `maxPacks` is nil (unlimited, e.g. `< 1.7` early adopters), when `sysName`
+    /// is already installed (updating an existing pack is always free), or when count < `maxPacks`.
+    static func canInstall(sysName: String, maxPacks: Int? = FreeLimits.maxInstalledPacks) -> Bool {
+        guard let maxPacks else { return true }
+        if contains(sysName) {
+            return true
+        }
+        return count() < maxPacks
+    }
+
     /// Installed archives, skipping `~` temps and names that belong to the app bundle.
     static func archives() -> [URL] {
         let dir = directory()

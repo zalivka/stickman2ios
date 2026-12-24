@@ -6,6 +6,7 @@ struct ItemChooserPanel: View, Equatable {
     static let pane = Color(red: 0x20 / 255, green: 0x20 / 255, blue: 0x20 / 255)
     static let accent = Color(red: 0xa5 / 255, green: 0xe9 / 255, blue: 0x3f / 255)
     static let dir = Color(red: 0xac / 255, green: 0x81 / 255, blue: 0x2b / 255)
+    private static let limitRed = Color(red: 0xD9 / 255, green: 0x38 / 255, blue: 0x3A / 255)
     private static let displayScale = UIScreen.main.scale
 
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -20,6 +21,18 @@ struct ItemChooserPanel: View, Equatable {
     @State private var packs: [Pack] = []
     @State private var pendingDeletePack: Pack?
     @State private var infoPack: Pack?
+    #if DEBUG
+    @AppStorage(AppSettings.monetizationEnabledKey) private var debugMonetizationEnabled = AppSettings.defaultMonetizationEnabled
+    @AppStorage(AppSettings.limitProjectSlotsKey) private var debugLimitProjectSlots = true
+    @AppStorage(Records.debugEarlyAdopterOverrideKey) private var debugEarlyAdopter = false
+    #endif
+
+    private var maxFreePacks: Int? {
+        #if DEBUG
+        let _ = (debugMonetizationEnabled, debugLimitProjectSlots, debugEarlyAdopter)
+        #endif
+        return AppSettings.limitProjectSlots ? FreeLimits.maxInstalledPacks : nil
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -89,8 +102,23 @@ struct ItemChooserPanel: View, Equatable {
     }
 
     private var packsList: some View {
-        ScrollView {
+        let importedCount = packs.filter { InstalledPacks.contains($0.name) }.count
+        return ScrollView {
             LazyVStack(spacing: 6) {
+                if let maxPacks = maxFreePacks, importedCount > 0 {
+                    let isFull = importedCount >= maxPacks
+                    HStack(spacing: 4) {
+                        Text("IMPORTED")
+                            .foregroundStyle(.white.opacity(0.58))
+                        Spacer(minLength: 0)
+                        Text("\(importedCount) / \(maxPacks) FREE")
+                            .foregroundStyle(isFull ? Self.limitRed : .white.opacity(0.58))
+                    }
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.5)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
+                }
                 ForEach(packs, id: \.name) { pack in
                     packTile(pack)
                 }

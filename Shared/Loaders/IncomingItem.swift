@@ -5,7 +5,7 @@ enum IncomingItem {
         case notAnItem
         case foreignPack
         case illegalName
-        case slotLimitReached(Int)
+        case slotLimitReached(used: Int, max: Int)
         case readFailed(Error)
         case writeFailed(Error)
 
@@ -14,7 +14,7 @@ enum IncomingItem {
             case .notAnItem: return "Not an item"
             case .foreignPack: return "Item pack is not custom"
             case .illegalName: return "Illegal item name"
-            case .slotLimitReached(let maxSlots):
+            case .slotLimitReached(_, let maxSlots):
                 return "Free version is limited to \(maxSlots) custom items. Delete an item or upgrade to Pro."
             case .readFailed(let error): return "Could not read item: \(error)"
             case .writeFailed(let error): return "Could not save item: \(error)"
@@ -45,8 +45,8 @@ enum IncomingItem {
         if !SceneSaver.isGoodFileName(name) {
             throw Failure.illegalName
         }
-        if AppSettings.limitProjectSlots && !CustomItems.canSave(name: name) {
-            throw Failure.slotLimitReached(AppSettings.defaultMaxCustomItems)
+        if AppSettings.limitProjectSlots && FreeLimits.limitImportedItems && !CustomItems.canSave(name: name) {
+            throw Failure.slotLimitReached(used: CustomItems.collect().count, max: FreeLimits.maxCustomItems)
         }
         let dest = CustomItems.file(systemName: name)
         do {

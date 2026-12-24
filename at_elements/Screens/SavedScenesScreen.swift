@@ -27,18 +27,18 @@ struct LandingProjectsGrid: View {
     @State private var demoItems: [SavedScenes.Item] = []
     @State private var autosavedItems: [SavedScenes.Item] = []
     @State private var mascotIntroduced = false
-    @State private var poseIndex = ProPictureView.sPictureIndex
     @StateObject private var opener = SceneOpener()
     @State private var shareItem: SavedScenes.Item?
     @State private var deleteItem: SavedScenes.Item?
     #if DEBUG
     @AppStorage(AppSettings.monetizationEnabledKey) private var debugMonetizationEnabled = AppSettings.defaultMonetizationEnabled
     @AppStorage(AppSettings.limitProjectSlotsKey) private var debugLimitProjectSlots = true
+    @AppStorage(Records.debugEarlyAdopterOverrideKey) private var debugEarlyAdopter = false
     #endif
 
     private var limitProjectSlots: Bool {
         #if DEBUG
-        let _ = (debugMonetizationEnabled, debugLimitProjectSlots)
+        let _ = (debugMonetizationEnabled, debugLimitProjectSlots, debugEarlyAdopter)
         #endif
         return AppSettings.limitProjectSlots
     }
@@ -68,7 +68,6 @@ struct LandingProjectsGrid: View {
                             autosavedItems: autosavedItems,
                             versionName: versionName,
                             showUnlockPro: showUnlockPro,
-                            poseIndex: $poseIndex,
                             mascotIntroduced: $mascotIntroduced,
                             onOpenAutosaved: open,
                             onOpenSettings: onOpenSettings,
@@ -95,7 +94,7 @@ struct LandingProjectsGrid: View {
                         ZStack(alignment: .trailing) {
                             LandingSectionHeader("Saved")
                             if limitProjectSlots {
-                                let maxSlots = AppSettings.defaultMaxProjectSlots
+                                let maxSlots = FreeLimits.maxProjectSlots
                                 let isFull = savedItems.count >= maxSlots
                                 Text("\(savedItems.count) / \(maxSlots) FREE")
                                     .font(.system(size: 11, weight: .bold))
@@ -203,7 +202,6 @@ private struct LandingTopStrip: View {
     let autosavedItems: [SavedScenes.Item]
     let versionName: String
     let showUnlockPro: Bool
-    @Binding var poseIndex: Int
     @Binding var mascotIntroduced: Bool
     let onOpenAutosaved: (SavedScenes.Item) -> Void
     let onOpenSettings: () -> Void
@@ -270,27 +268,18 @@ private struct LandingTopStrip: View {
     }
 
     private var unlockProBlock: some View {
-        VStack(spacing: 0) {
-            Button {
-                let next = (poseIndex + 1) % ProPictureView.pictureCount
-                ProPictureView.sPictureIndex = next
-                poseIndex = next
-            } label: {
+        Button(action: onUnlockPro) {
+            VStack(spacing: 0) {
                 mascotView
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("landing_pro_picture")
-
-            Button(action: onUnlockPro) {
                 unlockBannerLabel
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("landing_unlock_pro")
         }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("landing_unlock_pro")
     }
 
     private var mascotView: some View {
-        ProPictureView(pictureIndex: poseIndex)
+        ProPictureView()
             .frame(width: 61, height: 36)
             .frame(width: 87, height: 52, alignment: .bottom)
             .scaleEffect(x: 1, y: mascotIntroduced ? 1 : 0, anchor: .bottom)
@@ -307,32 +296,20 @@ private struct LandingTopStrip: View {
     private var unlockBannerLabel: some View {
         Text("Unlock PRO")
             .font(.system(size: 13, weight: .bold))
-            .foregroundStyle(Self.proColor(poseIndex))
+            .foregroundStyle(Self.proColor)
             .lineLimit(1)
             .minimumScaleFactor(0.75)
             .frame(width: 87, height: 42)
     }
 
-    private static func proColor(_ index: Int) -> Color {
-        switch index % 2 {
-        case 0: return Color(red: 1, green: 225.0 / 255, blue: 90.0 / 255)
-        default: return Color(red: 1, green: 122.0 / 255, blue: 114.0 / 255)
-        }
-    }
+    private static let proColor = Color(red: 1, green: 225.0 / 255, blue: 90.0 / 255)
 }
 
 private struct ProPictureView: View {
-    static let pictureCount = 2
-    static var sPictureIndex = Int.random(in: 0..<pictureCount)
-    private static let pictures: [CGImage] = [
-        chromeImage("landing_pro_crown"),
-        chromeImage("landing_pro_hat"),
-    ]
-
-    let pictureIndex: Int
+    private static let crown: CGImage = chromeImage("landing_pro_crown")
 
     var body: some View {
-        Image(decorative: Self.pictures[pictureIndex % Self.pictures.count], scale: 1)
+        Image(decorative: Self.crown, scale: 1)
             .resizable()
             .scaledToFit()
     }

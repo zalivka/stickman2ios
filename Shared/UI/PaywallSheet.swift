@@ -2,8 +2,109 @@ import StoreKit
 import SwiftUI
 import UIKit
 
+enum PaywallTrigger: Equatable, Identifiable {
+    case landing
+    case settings
+    case sideMenu
+    case lastProjectSlot(max: Int)
+    case lastCustomItemSlot(max: Int, origin: String)
+    case exportFramesLimit(sceneFrames: Int, maxFreeFrames: Int)
+    case projectSlotsLimit(used: Int, max: Int, origin: String)
+    case customItemSlotsLimit(used: Int, max: Int, origin: String)
+    case packLimit(used: Int, max: Int)
+
+    var id: String {
+        switch self {
+        case .landing:
+            return "landing"
+        case .settings:
+            return "settings"
+        case .sideMenu:
+            return "side_menu"
+        case .lastProjectSlot(let max):
+            return "last_project_slot_\(max)"
+        case .lastCustomItemSlot(let max, let origin):
+            return "last_item_slot_\(origin)_\(max)"
+        case .exportFramesLimit(let sceneFrames, let maxFreeFrames):
+            return "export_\(sceneFrames)_\(maxFreeFrames)"
+        case .projectSlotsLimit(let used, let max, let origin):
+            return "scenes_\(origin)_\(used)_\(max)"
+        case .customItemSlotsLimit(let used, let max, let origin):
+            return "items_\(origin)_\(used)_\(max)"
+        case .packLimit(let used, let max):
+            return "packs_\(used)_\(max)"
+        }
+    }
+
+    var source: String {
+        switch self {
+        case .landing:
+            return "landing"
+        case .settings:
+            return "settings"
+        case .sideMenu:
+            return "side_menu"
+        case .lastProjectSlot:
+            return "last_project_slot"
+        case .lastCustomItemSlot(_, let origin):
+            return "item_slots_limit_\(origin)"
+        case .exportFramesLimit:
+            return "export_frames_limit"
+        case .projectSlotsLimit(_, _, let origin):
+            return "slots_limit_\(origin)"
+        case .customItemSlotsLimit(_, _, let origin):
+            return "item_slots_limit_\(origin)"
+        case .packLimit:
+            return "pack_limit_import"
+        }
+    }
+
+    fileprivate var highlightedRow: BenefitKind? {
+        switch self {
+        case .exportFramesLimit:
+            return .exportLength
+        case .projectSlotsLimit, .lastProjectSlot:
+            return .savedScenes
+        case .customItemSlotsLimit, .lastCustomItemSlot:
+            return .customItems
+        case .packLimit:
+            return .importedPacks
+        case .landing, .settings, .sideMenu:
+            return nil
+        }
+    }
+
+    fileprivate var title: String {
+        switch self {
+        case .landing, .settings, .sideMenu: return "Drawing Cartoons PRO"
+        case .lastProjectSlot, .projectSlotsLimit: return "Save more cartoons"
+        case .lastCustomItemSlot: return "Create more custom items"
+        case .customItemSlotsLimit: return "Add more custom items"
+        case .exportFramesLimit: return "Export your entire cartoon"
+        case .packLimit: return "Import more packs"
+        }
+    }
+}
+
+private enum BenefitKind: Hashable {
+    case exportLength
+    case savedScenes
+    case customItems
+    case importedPacks
+    case outroLogo
+}
+
+private struct BenefitRowModel: Identifiable {
+    let kind: BenefitKind
+    let feature: String
+    let free: String
+
+    var pro: String { kind == .outroLogo ? "None" : "Unlimited" }
+    var id: BenefitKind { kind }
+}
+
 struct PaywallSheet: View {
-    let source: String
+    let trigger: PaywallTrigger
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -11,37 +112,70 @@ struct PaywallSheet: View {
     @State private var toast = ""
     private let purchases = Purchases.shared
 
+    init(trigger: PaywallTrigger) {
+        self.trigger = trigger
+    }
+
     private var busy: Bool { purchases.isPurchasing || purchases.isRestoring }
 
+    private var benefitRows: [BenefitRowModel] {
+        var rows: [BenefitRowModel] = [
+            .init(kind: .exportLength, feature: "Export length", free: "\(FreeLimits.maxExportKeyframes) keyframes"),
+            .init(kind: .savedScenes, feature: "Saved cartoons", free: "\(FreeLimits.maxProjectSlots)"),
+            .init(kind: .customItems,
+                  feature: FreeLimits.limitImportedItems ? "Custom items\n(incl. imports)" : "Items you create",
+                  free: "\(FreeLimits.maxCustomItems)")
+        ]
+        if let maxPacks = FreeLimits.maxInstalledPacks {
+            rows.append(.init(kind: .importedPacks, feature: "Imported packs", free: "\(maxPacks)"))
+        }
+        rows.append(.init(kind: .outroLogo, feature: "Ending logo", free: "3 seconds"))
+        return rows
+    }
+
     var body: some View {
+        if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+            paywall
+                .frame(idealWidth: 900, idealHeight: 560)
+                .presentationSizing(.fitted)
+        } else {
+            paywall.presentationDetents([.large])
+        }
+    }
+
+    private var paywall: some View {
         GeometryReader { geometry in
-            let artWidth = min(geometry.size.width * 0.42, max(0, geometry.size.width - 330))
+            let artWidth = min(geometry.size.width * 0.40, max(160, geometry.size.width - 360))
             HStack(spacing: 0) {
-                RiderPreview(playing: !reduceMotion && scenePhase == .active)
-                    .frame(width: artWidth, height: geometry.size.height)
-                    .accessibilityHidden(true)
-                    .background(Color(red: 1, green: 253 / 255, blue: 246 / 255).ignoresSafeArea())
-                    .overlay(alignment: .topLeading) {
-                        BackCircleButton { dismiss() }.padding(10)
-                    }
-                    #if DEBUG
-                    .overlay(alignment: .bottomLeading) {
-                        Button("Remove purchase") {
-                            didConvert = true
-                            purchases.debugResetPurchase()
-                            dismiss()
-                            ToastCenter.show("Purchase reset")
+                VStack(spacing: 0) {
+                    RiderPreview(playing: !reduceMotion && scenePhase == .active)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityHidden(true)
+                        .overlay(alignment: .topLeading) {
+                            BackCircleButton { dismiss() }.padding(10)
                         }
-                        .font(.caption)
-                        .buttonStyle(.bordered)
-                        .tint(.black)
-                        .disabled(busy)
-                        .accessibilityIdentifier("paywall_remove_purchase")
-                    }
-                    #endif
+                        #if DEBUG
+                        .overlay(alignment: .bottomLeading) {
+                            Button("Remove purchase") {
+                                didConvert = true
+                                purchases.debugResetPurchase()
+                                dismiss()
+                                ToastCenter.show("Purchase reset")
+                            }
+                            .font(.caption)
+                            .buttonStyle(.bordered)
+                            .tint(.black)
+                            .disabled(busy)
+                            .accessibilityIdentifier("paywall_remove_purchase")
+                        }
+                        #endif
+                    riderFooter
+                }
+                .frame(width: artWidth, height: geometry.size.height)
+                .background(Color(red: 1, green: 253 / 255, blue: 246 / 255).ignoresSafeArea())
                 offer
-                    .frame(maxWidth: 440)
-                    .padding(.horizontal, geometry.size.width < 720 ? 16 : 24)
+                    .frame(maxWidth: 540)
+                    .padding(.horizontal, geometry.size.width < 720 ? 14 : 24)
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -59,62 +193,103 @@ struct PaywallSheet: View {
                     .allowsHitTesting(false)
             }
         }
-        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(SkeletonChrome.pane)
         .onAppear {
-            Analytics.event("paywall_shown", ["source": source])
+            Analytics.event("paywall_shown", ["source": trigger.source])
             Task { await purchases.loadProduct() }
         }
         .onDisappear {
-            if !didConvert { Analytics.event("paywall_dismissed", ["source": source]) }
+            if !didConvert { Analytics.event("paywall_dismissed", ["source": trigger.source]) }
         }
     }
 
     private var offer: some View {
         ViewThatFits(in: .vertical) {
+            fullOffer(compact: false)
+            fullOffer(compact: true)
             VStack(spacing: 0) {
-                benefits(compact: false)
+                ScrollView {
+                    VStack(spacing: 14) {
+                        heading(compact: true)
+                        comparison(compact: true)
+                    }
+                }
+                .frame(minHeight: 120, idealHeight: 120)
                 checkout
+                    .padding(.top, 8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            VStack(spacing: 0) {
-                benefits(compact: true)
-                checkout
-            }
-            VStack(spacing: 0) {
-                ScrollView { benefits(compact: true) }.frame(minHeight: 64, idealHeight: 64)
-                checkout.fixedSize(horizontal: false, vertical: true)
-            }
-            ScrollView {
-                benefits(compact: true)
-                checkout
-            }
+            ScrollView { fullOffer(compact: false) }
         }
         .foregroundStyle(.white)
     }
 
-    private func benefits(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : 10) {
-            Text("Drawing Cartoons PRO")
-                .font(compact ? .title3.bold() : .title2.bold())
-                .accessibilityAddTraits(.isHeader)
-            if !compact {
-                Text("Make longer cartoons. Keep everything you create.")
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.72))
-            }
-            SkeletonChrome.bonesAccent.frame(width: 36, height: 3)
-                .padding(.vertical, compact ? 2 : 6)
-            Group {
-                Text("No logo at the end of your videos")
-                Text("Unlimited export length")
-                Text("Unlimited saved projects")
-                Text("Unlimited custom items")
-            }
-            .font(compact ? .subheadline : .body)
+    private func fullOffer(compact: Bool) -> some View {
+        VStack(spacing: 0) {
+            heading(compact: compact)
+                .padding(.top, compact ? 4 : 18)
+            Spacer(minLength: compact ? 8 : 20)
+            comparison(compact: compact)
+            Spacer(minLength: compact ? 8 : 20)
+            checkout
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, compact ? 12 : 24)
+    }
+
+    private func heading(compact: Bool) -> some View {
+        Text(trigger.title)
+            .font(compact ? .title3.bold() : .title2.bold())
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8)
+    }
+
+    private func comparison(compact: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            comparisonGrid(compact: compact)
+            ScrollView(.horizontal) {
+                comparisonGrid(compact: compact)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+        }
+        .font(.subheadline)
+    }
+
+    private func comparisonGrid(compact: Bool) -> some View {
+        Grid(horizontalSpacing: 10, verticalSpacing: compact ? 1 : 4) {
+            GridRow {
+                Text("Feature")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .gridColumnAlignment(.leading)
+                Text("Free").foregroundStyle(.white.opacity(0.76))
+                Text("PRO").foregroundStyle(SkeletonChrome.boneNew)
+            }
+            .font(.subheadline.bold())
+            .padding(.horizontal, 8)
+            .padding(.bottom, compact ? 3 : 6)
+            .accessibilityHidden(true)
+
+            ForEach(benefitRows) { row in
+                GridRow {
+                    Text(row.feature)
+                        .fontWeight(row.kind == trigger.highlightedRow ? .bold : .regular)
+                    Text(row.free).foregroundStyle(.white.opacity(0.76))
+                    Text(row.pro)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(SkeletonChrome.boneNew)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, compact ? 3 : 6)
+                .background(rowHighlight(row))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(row.feature). Free: \(row.free). Pro: \(row.pro).")
+            }
+        }
+    }
+
+    private func rowHighlight(_ row: BenefitRowModel) -> some View {
+        RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .fill(Color(red: 0.37, green: 0.68, blue: 1).opacity(row.kind == trigger.highlightedRow ? 0.24 : 0))
     }
 
     private var checkout: some View {
@@ -125,6 +300,12 @@ struct PaywallSheet: View {
                     .foregroundStyle(SkeletonChrome.boneNew)
                     .accessibilityIdentifier("paywall_unlocked")
             } else {
+                if purchases.product != nil {
+                    Text("Special launch price")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Color(red: 0.65, green: 0.84, blue: 1))
+                        .padding(.bottom, 10)
+                }
                 Button {
                     Task { await buy() }
                 } label: {
@@ -146,27 +327,44 @@ struct PaywallSheet: View {
                     .font(.footnote.weight(.medium))
                     .padding(.top, 7)
             }
-            HStack(spacing: 24) {
-                if !purchases.isPro {
-                    Button {
-                        Task { await restore() }
-                    } label: {
-                        Text(purchases.isRestoring ? "Restoring…" : "Restore Purchases")
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .disabled(busy)
-                    .accessibilityIdentifier("paywall_restore")
-                }
-                Button("Privacy Policy") { UIApplication.shared.open(AppSettings.privacyPolicyURL) }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("paywall_privacy_policy")
-            }
-            .font(.footnote)
-            .foregroundStyle(.white.opacity(0.72))
         }
         .multilineTextAlignment(.center)
         .buttonStyle(.plain)
+    }
+
+    private var riderFooter: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { footerButtons }
+            VStack(spacing: 0) { footerButtons }
+        }
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(Color(white: 0.28))
+        .multilineTextAlignment(.center)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 8)
+        .layoutPriority(1)
+    }
+
+    @ViewBuilder private var footerButtons: some View {
+        if !purchases.isPro {
+            Button {
+                Task { await restore() }
+            } label: {
+                Text(purchases.isRestoring ? "Restoring…" : "Restore Purchases")
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .disabled(busy)
+            .accessibilityIdentifier("paywall_restore")
+        }
+        Button {
+            UIApplication.shared.open(AppSettings.privacyPolicyURL)
+        } label: {
+            Text("Privacy Policy")
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("paywall_privacy_policy")
     }
 
     private var buyLabel: String {
@@ -180,7 +378,7 @@ struct PaywallSheet: View {
             if purchases.product == nil { showToast("Price unavailable. Check your connection and try again.") }
             return
         }
-        switch await purchases.purchase(source: source) {
+        switch await purchases.purchase(source: trigger.source) {
         case .purchased: finish("Pro unlocked!")
         case .pending: finish("Purchase is pending approval")
         case .cancelled: break
@@ -210,6 +408,7 @@ struct PaywallSheet: View {
             if toast == text { toast = "" }
         }
     }
+
 }
 
 private struct RiderPreview: UIViewRepresentable {
@@ -224,5 +423,4 @@ private struct RiderPreview: UIViewRepresentable {
     static func dismantleUIView(_ view: RiderView, coordinator: ()) {
         view.setPlaying(false)
     }
-
 }

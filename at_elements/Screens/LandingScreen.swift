@@ -58,7 +58,7 @@ struct LandingScreen: View {
                 CustomItemsListScreen()
             }
             .sheet(isPresented: $openPaywall) {
-                PaywallSheet(source: "landing")
+                PaywallSheet(trigger: .landing)
             }
             .sheet(isPresented: $openSettings) {
                 AppSettingsSheet()

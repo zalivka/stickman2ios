@@ -12,9 +12,8 @@ struct SkeletonSaveScreen: View {
     @State private var items: [CustomItems.Item] = []
     @State private var pending: CustomItems.Item?
     @State private var saving = false
-    @State private var showingSlotsFullAlert = false
     @State private var showingLastSlotAlert = false
-    @State private var showingPaywall = false
+    @State private var paywallTrigger: PaywallTrigger?
 
     init(
         prefill: String? = nil,
@@ -102,27 +101,19 @@ struct SkeletonSaveScreen: View {
                 pending = nil
             }
         }
-        .alert("Need More Space?", isPresented: $showingSlotsFullAlert) {
-            Button("Upgrade to Pro") {
-                showingPaywall = true
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("You've reached the limit of \(AppSettings.defaultMaxCustomItems) custom items. Upgrade to Pro to save more items, or tap an existing item below to override it.")
-        }
         .alert("Last Free Slot", isPresented: $showingLastSlotAlert) {
             Button("Save Anyway") {
                 saveNewItem()
             }
             Button("Upgrade to Pro") {
-                showingPaywall = true
+                paywallTrigger = .lastCustomItemSlot(max: FreeLimits.maxCustomItems, origin: "save")
             }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This will use your last free custom-item slot. After saving, you must delete an item or upgrade to Pro to save a new one.")
         }
-        .sheet(isPresented: $showingPaywall) {
-            PaywallSheet(source: "item_slots_limit_save")
+        .sheet(item: $paywallTrigger) { trigger in
+            PaywallSheet(trigger: trigger)
         }
     }
 
@@ -278,10 +269,14 @@ struct SkeletonSaveScreen: View {
                 "location": "save_sheet",
                 "items_count": items.count
             ])
-            showingSlotsFullAlert = true
+            paywallTrigger = .customItemSlotsLimit(
+                used: items.count,
+                max: FreeLimits.maxCustomItems,
+                origin: "save"
+            )
             return
         }
-        if AppSettings.limitProjectSlots, CustomItems.usesLastFreeSlot(name: name) {
+        if AppSettings.limitProjectSlots, FreeLimits.isEarlyAdopter, CustomItems.usesLastFreeSlot(name: name) {
             showingLastSlotAlert = true
             return
         }

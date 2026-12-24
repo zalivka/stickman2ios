@@ -75,10 +75,8 @@ struct SceneEditorScreen: View {
     @State private var stretchHold = false
     @State private var showingSave = false
     @State private var savingProject = false
-    @State private var showingSlotsFullAlert = false
     @State private var showingLastSlotAlert = false
-    @State private var showingExportLimitAlert = false
-    @State private var paywallSource: String? = nil
+    @State private var paywallTrigger: PaywallTrigger? = nil
     @State private var saveName = ""
     @State private var saveError = ""
     @State private var lastSavedName: String?
@@ -588,43 +586,19 @@ struct SceneEditorScreen: View {
             .interactiveDismissDisabled(savingProject)
             .overlay { if savingProject { ProgressView() } }
         }
-        .sheet(isPresented: Binding(
-            get: { paywallSource != nil },
-            set: { if !$0 { paywallSource = nil } }
-        )) {
-            if let source = paywallSource {
-                PaywallSheet(source: source)
-            }
-        }
-        .alert("Need More Space?", isPresented: $showingSlotsFullAlert) {
-            Button("Upgrade to Pro") {
-                paywallSource = "slots_limit_save"
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("You've reached the limit of \(AppSettings.defaultMaxProjectSlots) saved cartoons. Upgrade to Pro to save more cartoons, or override one of your recent cartoons.")
+        .sheet(item: $paywallTrigger) { trigger in
+            PaywallSheet(trigger: trigger)
         }
         .alert("Last Free Slot", isPresented: $showingLastSlotAlert) {
             Button("Save Anyway") {
                 saveProject()
             }
             Button("Upgrade to Pro") {
-                paywallSource = "last_project_slot"
+                paywallTrigger = .lastProjectSlot(max: FreeLimits.maxProjectSlots)
             }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This will use your last free project slot. After saving, you must delete a project or upgrade to Pro to save a new one.")
-        }
-        .alert("Export Limit Reached", isPresented: $showingExportLimitAlert) {
-            Button("Upgrade to Pro") {
-                paywallSource = "export_frames_limit"
-            }
-            Button("Export First \(AppSettings.defaultMaxExportKeyframes) Frames") {
-                exportFirstKeyframes(limit: AppSettings.defaultMaxExportKeyframes)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Free export is limited to \(AppSettings.defaultMaxExportKeyframes) keyframes (this cartoon has \(scene.frames.count)). Upgrade to Pro for unlimited export length.")
         }
         .alert(leaveAlertTitle, isPresented: $showingLeaveAlert) {
             Button("Save") { saveFromLeave() }
@@ -1926,7 +1900,7 @@ struct SceneEditorScreen: View {
         print("menu: \(action.rawValue)")
         showingMenu = false
         if action == .unlockPro {
-            paywallSource = "side_menu"
+            paywallTrigger = .sideMenu
             return
         }
         if action == .save {
@@ -2064,16 +2038,21 @@ struct SceneEditorScreen: View {
             return
         }
         if replaced == nil, AppSettings.limitProjectSlots && !SavedScenes.canSave(name: saveName) {
+            let savedCount = SavedScenes.collectSaved().count
             Analytics.event("slots_limit_hit", [
                 "location": "save_sheet",
-                "saved_count": SavedScenes.collectSaved().count
+                "saved_count": savedCount
             ])
             showingSave = false
             dismissAfterSave = false
-            showingSlotsFullAlert = true
+            paywallTrigger = .projectSlotsLimit(
+                used: savedCount,
+                max: FreeLimits.maxProjectSlots,
+                origin: "save"
+            )
             return
         }
-        if replaced == nil, AppSettings.limitProjectSlots, SavedScenes.usesLastFreeSlot(name: saveName) {
+        if replaced == nil, AppSettings.limitProjectSlots, FreeLimits.isEarlyAdopter, SavedScenes.usesLastFreeSlot(name: saveName) {
             showingSave = false
             showingLastSlotAlert = true
             return
@@ -2154,27 +2133,19 @@ struct SceneEditorScreen: View {
             showToast("Add more frames first")
             return
         }
-        if AppSettings.limitExportKeyframes && scene.frames.count > AppSettings.defaultMaxExportKeyframes {
+        let maxFrames = FreeLimits.maxExportKeyframes
+        if AppSettings.limitExportKeyframes && scene.frames.count > maxFrames {
             Analytics.event("export_limit_hit", [
-                "frames_number": scene.frames.count
+                "frames_number": scene.frames.count,
+                "max_free_frames": maxFrames
             ])
-            showingExportLimitAlert = true
+            paywallTrigger = .exportFramesLimit(
+                sceneFrames: scene.frames.count,
+                maxFreeFrames: maxFrames
+            )
             return
         }
         launchVideoExport(scene)
-    }
-
-    private func exportFirstKeyframes(limit: Int) {
-        var trimmed = scene
-        if trimmed.frames.count > limit {
-            do {
-                try trimmed.removeFrames(at: Array(limit..<trimmed.frames.count))
-            } catch {
-                showToast("Could not trim frames: \(ItemLoadError.text(error))")
-                return
-            }
-        }
-        launchVideoExport(trimmed)
     }
 
     private func launchVideoExport(_ snapshot: StickmanScene) {
@@ -2698,7 +2669,7 @@ private struct SaveProjectSheet: View {
                     overrideTarget = nil
                     error = ""
                     Analytics.event("save_override_recent", [
-                        "slots_full": AppSettings.limitProjectSlots && totalSavedCount >= AppSettings.defaultMaxProjectSlots
+                        "slots_full": AppSettings.limitProjectSlots && totalSavedCount >= FreeLimits.maxProjectSlots
                     ])
                     onOverride(item)
                 }

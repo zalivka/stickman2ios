@@ -39,7 +39,9 @@ enum Analytics {
     static func refreshSuperProperties() {
         PostHogSDK.shared.register([
             "monetization_enabled": AppSettings.monetizationEnabled,
-            "is_pro": AppSettings.isPro
+            "is_pro": AppSettings.isPro,
+            "first_installed_version": Records.firstInstalledVersion,
+            "is_early_adopter": FreeLimits.isEarlyAdopter
         ])
     }
 

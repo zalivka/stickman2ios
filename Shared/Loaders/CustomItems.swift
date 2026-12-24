@@ -102,7 +102,7 @@ nonisolated enum CustomItems {
 
     /// True when saving `rawName` will overwrite an existing file in `directory()` or when
     /// the current count of custom items is strictly below `maxSlots`.
-    static func canSave(name rawName: String, maxSlots: Int = AppSettings.defaultMaxCustomItems) -> Bool {
+    static func canSave(name rawName: String, maxSlots: Int = FreeLimits.maxCustomItems) -> Bool {
         let normalized = rawName.replacingOccurrences(of: " ", with: "_")
         let dest = directory().appendingPathComponent("\(normalized).\(ext)")
         if FileManager.default.fileExists(atPath: dest.path) {
@@ -112,7 +112,7 @@ nonisolated enum CustomItems {
     }
 
     /// True only when a new item consumes the last free slot. Overwrites never consume a slot.
-    static func usesLastFreeSlot(name rawName: String, maxSlots: Int = AppSettings.defaultMaxCustomItems) -> Bool {
+    static func usesLastFreeSlot(name rawName: String, maxSlots: Int = FreeLimits.maxCustomItems) -> Bool {
         let normalized = rawName.replacingOccurrences(of: " ", with: "_")
         let dest = directory().appendingPathComponent("\(normalized).\(ext)")
         return !FileManager.default.fileExists(atPath: dest.path)

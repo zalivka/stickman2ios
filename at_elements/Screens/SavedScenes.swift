@@ -69,7 +69,7 @@ enum SavedScenes {
 
     /// True when saving `rawName` will overwrite an existing file in `savedDirectory()` or when
     /// the current count of saved scenes is strictly below `maxSlots`.
-    static func canSave(name rawName: String, maxSlots: Int = AppSettings.defaultMaxProjectSlots) -> Bool {
+    static func canSave(name rawName: String, maxSlots: Int = FreeLimits.maxProjectSlots) -> Bool {
         let normalized = rawName.replacingOccurrences(of: " ", with: "_")
         let dest = SceneSaver.savedDirectory().appendingPathComponent("\(normalized).\(SceneSaver.ext)")
         if FileManager.default.fileExists(atPath: dest.path) {
@@ -79,7 +79,7 @@ enum SavedScenes {
     }
 
     /// True only when a new scene consumes the last free slot. Overwrites never consume a slot.
-    static func usesLastFreeSlot(name rawName: String, maxSlots: Int = AppSettings.defaultMaxProjectSlots) -> Bool {
+    static func usesLastFreeSlot(name rawName: String, maxSlots: Int = FreeLimits.maxProjectSlots) -> Bool {
         let normalized = rawName.replacingOccurrences(of: " ", with: "_")
         let dest = SceneSaver.savedDirectory().appendingPathComponent("\(normalized).\(SceneSaver.ext)")
         return !FileManager.default.fileExists(atPath: dest.path)

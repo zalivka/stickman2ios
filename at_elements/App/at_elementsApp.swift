@@ -23,11 +23,11 @@ struct at_elementsApp: App {
     init() {
         Bugsnag.start(withApiKey: "dccd548d484444458d79bcaf1857e20f")
         AppSettings.boot()
+        Records.boot()
         #if !DEBUG
         Analytics.boot()
         #endif
         Purchases.shared.boot()
-        Records.boot()
         BootLog.say("App.init")
         StickmanFonts.boot()
         AssetsLibrarySheet.configureBonePaperImagePicker()
@@ -68,6 +68,7 @@ private struct ManifestBootView: View {
     @State private var ready = false
     @State private var pendingURL: URL?
     @State private var toast = ""
+    @State private var paywallTrigger: PaywallTrigger?
 
     var body: some View {
         let _ = BootLog.say("ManifestBootView.body ready=\(ready)")
@@ -113,6 +114,9 @@ private struct ManifestBootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .presentToast)) { note in
             guard let text = note.object as? String, !text.isEmpty else { return }
             showToast(text)
+        }
+        .sheet(item: $paywallTrigger) { trigger in
+            PaywallSheet(trigger: trigger)
         }
         .overlay {
             if !toast.isEmpty {
@@ -171,7 +175,12 @@ private struct ManifestBootView: View {
 
     private func importIncoming(_ url: URL) {
         Task { @MainActor in
-            showToast(await IncomingFile.importURL(url))
+            switch await IncomingFile.importURL(url) {
+            case .imported(let message), .failed(let message):
+                showToast(message)
+            case .limitReached(let trigger, _):
+                paywallTrigger = trigger
+            }
         }
     }
 

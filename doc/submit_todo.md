@@ -43,7 +43,7 @@
 ## 7. Metadata to prepare
 - [x] 7.1 Icon installed (`Assets.xcassets/AppIcon.appiconset/AppIcon.png`, 1024x1024 sRGB, opaque). Screenshots: landscape iPhone + iPad (editor, playback, export). Launch screen check.
 - [ ] 7.2 Connect: support URL, privacy URL, age rating, category, keywords, "no tracking" if true.
-- [ ] 7.3 Reviewer notes: steps New Cartoon → add item → Play → Export → Photos; mention landscape-only, notification optional, no login.
+- [ ] 7.3 Reviewer notes: steps New Cartoon → add item → Play → Export → Photos; mention landscape-only, notification optional, no login. Free-tier limits for new `>= 1.7` installs: 30 keyframes per video export (with 3s end logo), 3 saved cartoons, 3 custom items (including `.ati` imports), and 3 imported `.atp` packs; existing `< 1.7` installs stay grandfathered at 50 keyframes, 6 saved cartoons, 6 created items, and unlimited `.ati`/`.atp` imports. Trigger the Pro paywall from Landing ("Unlock PRO"), Settings → Pro, Editor side menu, exporting >30 keyframes, or exceeding 3 saved scenes / custom items / imported packs.
 
 ## 8. Pre-submit test matrix
 - [ ] 8.1 Fresh install → tutorial → make → save → load → export → Photos.

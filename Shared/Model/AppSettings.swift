@@ -26,9 +26,6 @@ enum AppSettings {
     /// Master switch: set to `false` to turn off all payment UI, paywalls, and free-tier restrictions.
     static let defaultMonetizationEnabled = true
     static let defaultExportOutroSeconds = 3
-    static let defaultMaxProjectSlots = 6
-    static let defaultMaxCustomItems = 6
-    static let defaultMaxExportKeyframes = 50
     static let defaultSkeletonColorRGB = 0xFF7100
     static let privacyPolicyURL = URL(string: "https://dc2.app/privacy.html")!
 
@@ -238,7 +235,8 @@ enum AppSettings {
         set { UserDefaults.standard.set(newValue, forKey: exportOutroLogoKey) }
     }
 
-    /// Cap user-saved projects (`defaultMaxProjectSlots`, demos excluded) and custom items (`defaultMaxCustomItems`). Defaults to `true` when monetization is enabled.
+    /// Cap user-saved projects (`FreeLimits.maxProjectSlots`, demos excluded), custom items (`FreeLimits.maxCustomItems`),
+    /// and imported `.atp` packs (`FreeLimits.maxInstalledPacks`). Defaults to `true` when monetization is enabled.
     static var limitProjectSlots: Bool {
         get {
             guard monetizationEnabled else { return false }
@@ -271,7 +269,7 @@ enum AppSettings {
         #endif
     }
 
-    /// Cap exported video length to `defaultMaxExportKeyframes` keyframes when monetization is active and user is not Pro.
+    /// Cap exported video length to `FreeLimits.maxExportKeyframes` keyframes when monetization is active and user is not Pro.
     static var limitExportKeyframes: Bool {
         monetizationEnabled && !isPro
     }

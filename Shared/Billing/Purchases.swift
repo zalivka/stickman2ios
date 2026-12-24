@@ -2,6 +2,7 @@ import Bugsnag
 import Foundation
 import Observation
 import StoreKit
+import UIKit
 
 @MainActor
 @Observable
@@ -59,8 +60,22 @@ final class Purchases {
             let fetched = try await Product.products(for: [Self.proProductID])
             print("[Purchases] loadProduct fetched \(fetched.count) products: \(fetched.map { "\($0.id) (\($0.displayPrice))" })")
             product = fetched.first
+            if fetched.isEmpty {
+                Analytics.event("product_load_failed", [
+                    "product_id": Self.proProductID,
+                    "reason": "empty_response"
+                ])
+            }
         } catch {
             print("[Purchases] loadProduct failed: \(error)")
+            let nsError = error as NSError
+            Analytics.event("product_load_failed", [
+                "product_id": Self.proProductID,
+                "reason": classifyStoreKitError(error).reason,
+                "error_domain": nsError.domain,
+                "error_code": nsError.code,
+                "error_desc": String(describing: error)
+            ])
         }
     }
 
@@ -93,13 +108,14 @@ final class Purchases {
         guard let product else {
             Analytics.event("purchase_failed", [
                 "product_id": Self.proProductID,
-                "reason": "error"
+                "source": source,
+                "reason": "product_unavailable"
             ])
             return .failed("Product unavailable. Check your connection and try again.")
         }
 
         do {
-            let result = try await product.purchase()
+            let result = try await runPurchase(product)
             switch result {
             case .success(let verification):
                 switch verification {
@@ -113,38 +129,167 @@ final class Purchases {
                     return .purchased
                 case .unverified(let tx, let error):
                     reportVerificationFailure(tx: tx, error: error, context: "Purchases.purchase")
+                    let nsError = error as NSError
                     Analytics.event("purchase_failed", [
                         "product_id": Self.proProductID,
-                        "reason": "error"
+                        "source": source,
+                        "reason": "unverified",
+                        "error_domain": nsError.domain,
+                        "error_code": nsError.code,
+                        "error_desc": String(describing: error)
                     ])
                     return .failed(error.localizedDescription)
                 }
             case .pending:
                 Analytics.event("purchase_failed", [
                     "product_id": Self.proProductID,
+                    "source": source,
                     "reason": "pending"
                 ])
                 return .pending
             case .userCancelled:
                 Analytics.event("purchase_failed", [
                     "product_id": Self.proProductID,
+                    "source": source,
                     "reason": "cancelled"
                 ])
                 return .cancelled
             @unknown default:
                 Analytics.event("purchase_failed", [
                     "product_id": Self.proProductID,
-                    "reason": "error"
+                    "source": source,
+                    "reason": "unknown_result"
                 ])
                 return .failed("Purchase could not be completed.")
             }
         } catch {
+            let classified = classifyStoreKitError(error)
+            let nsError = error as NSError
             Analytics.event("purchase_failed", [
                 "product_id": Self.proProductID,
-                "reason": "error"
+                "source": source,
+                "reason": classified.reason,
+                "error_domain": nsError.domain,
+                "error_code": nsError.code,
+                "error_desc": String(describing: error)
             ])
-            return .failed(error.localizedDescription)
+            if classified.reportToBugsnag {
+                Bugsnag.notifyError(error) { event in
+                    event.context = "Purchases.purchase"
+                    event.addMetadata(Self.proProductID, key: "product_id", section: "purchases")
+                    event.addMetadata(source, key: "source", section: "purchases")
+                    event.addMetadata(classified.reason, key: "reason", section: "purchases")
+                    return true
+                }
+            }
+            return .failed(classified.userMessage)
         }
+    }
+
+    private func runPurchase(_ product: Product) async throws -> Product.PurchaseResult {
+        if #available(iOS 18.2, *), let scene = Self.activeWindowScene() {
+            return try await product.purchase(confirmIn: scene)
+        }
+        return try await product.purchase()
+    }
+
+    private static func activeWindowScene() -> UIWindowScene? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+    }
+
+    private struct ClassifiedError {
+        let reason: String
+        let userMessage: String
+        let reportToBugsnag: Bool
+    }
+
+    private func classifyStoreKitError(_ error: Error) -> ClassifiedError {
+        if let purchaseError = error as? Product.PurchaseError {
+            switch purchaseError {
+            case .purchaseNotAllowed:
+                return ClassifiedError(
+                    reason: "purchase_not_allowed",
+                    userMessage: "In-App Purchases are turned off in Screen Time / Restrictions on this device.",
+                    reportToBugsnag: false
+                )
+            case .productUnavailable:
+                return ClassifiedError(
+                    reason: "product_unavailable_storekit",
+                    userMessage: "Pro unlock is temporarily unavailable on the App Store. Try again later.",
+                    reportToBugsnag: true
+                )
+            case .invalidQuantity:
+                return ClassifiedError(
+                    reason: "invalid_quantity",
+                    userMessage: purchaseError.localizedDescription,
+                    reportToBugsnag: true
+                )
+            case .ineligibleForOffer, .invalidOfferIdentifier, .invalidOfferPrice, .invalidOfferSignature, .missingOfferParameters:
+                return ClassifiedError(
+                    reason: "invalid_offer",
+                    userMessage: purchaseError.localizedDescription,
+                    reportToBugsnag: true
+                )
+            @unknown default:
+                return ClassifiedError(
+                    reason: "purchase_error_unknown",
+                    userMessage: purchaseError.localizedDescription,
+                    reportToBugsnag: true
+                )
+            }
+        }
+        if let skError = error as? StoreKitError {
+            switch skError {
+            case .userCancelled:
+                return ClassifiedError(
+                    reason: "cancelled",
+                    userMessage: "Purchase cancelled.",
+                    reportToBugsnag: false
+                )
+            case .networkError:
+                return ClassifiedError(
+                    reason: "network",
+                    userMessage: "Could not reach the App Store. Check your connection and try again.",
+                    reportToBugsnag: false
+                )
+            case .notAvailableInStorefront:
+                return ClassifiedError(
+                    reason: "not_available_in_storefront",
+                    userMessage: "Pro unlock is not available in your App Store region.",
+                    reportToBugsnag: false
+                )
+            case .notEntitled:
+                return ClassifiedError(
+                    reason: "not_entitled",
+                    userMessage: skError.localizedDescription,
+                    reportToBugsnag: true
+                )
+            case .systemError:
+                return ClassifiedError(
+                    reason: "system_error",
+                    userMessage: skError.localizedDescription,
+                    reportToBugsnag: true
+                )
+            case .unknown:
+                return ClassifiedError(
+                    reason: "storekit_unknown",
+                    userMessage: skError.localizedDescription,
+                    reportToBugsnag: true
+                )
+            @unknown default:
+                return ClassifiedError(
+                    reason: "storekit_other",
+                    userMessage: skError.localizedDescription,
+                    reportToBugsnag: true
+                )
+            }
+        }
+        return ClassifiedError(
+            reason: "unknown_error",
+            userMessage: error.localizedDescription,
+            reportToBugsnag: true
+        )
     }
 
     func restore() async -> RestoreOutcome {

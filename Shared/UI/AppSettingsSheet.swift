@@ -10,7 +10,9 @@ struct AppSettingsSheet: View {
     @State private var skeletonColorRGB: Int
     @State private var showingSkeletonColorPicker = false
     @State private var showingFileImporter = false
-    @State private var showingPaywall = false
+    @State private var showingInstalledPacks = false
+    @State private var installedPackCount = InstalledPacks.count()
+    @State private var paywallTrigger: PaywallTrigger?
     @State private var toast = ""
     #if DEBUG
     @State private var showingAdvancement = false
@@ -18,6 +20,7 @@ struct AppSettingsSheet: View {
     @State private var monetizationEnabled: Bool
     @State private var exportOutroLogo: Bool
     @State private var limitProjectSlots: Bool
+    @State private var simulateNewInstallCohort: Bool
     #endif
     /// When set, a DEBUG-only Tutorial row discards the current scene and
     /// replays the intro. Nil (e.g. item editor) hides the row entirely.
@@ -31,6 +34,7 @@ struct AppSettingsSheet: View {
         _monetizationEnabled = State(initialValue: AppSettings.monetizationEnabled)
         _exportOutroLogo = State(initialValue: AppSettings.exportOutroLogo)
         _limitProjectSlots = State(initialValue: AppSettings.limitProjectSlots)
+        _simulateNewInstallCohort = State(initialValue: !FreeLimits.isEarlyAdopter)
         #endif
         self.onTutorial = onTutorial
     }
@@ -64,13 +68,28 @@ struct AppSettingsSheet: View {
             allowsMultipleSelection: false,
             onCompletion: handleFileImport
         )
-        .sheet(isPresented: $showingPaywall, onDismiss: {
+        .onReceive(NotificationCenter.default.publisher(for: .installedPacksDidChange)) { _ in
+            installedPackCount = InstalledPacks.count()
+        }
+        .sheet(isPresented: $showingInstalledPacks, onDismiss: {
+            installedPackCount = InstalledPacks.count()
+        }) {
+            InstalledPacksSheet(onUnlockPro: {
+                showingInstalledPacks = false
+                if let maxPacks = FreeLimits.maxInstalledPacks {
+                    paywallTrigger = .packLimit(used: InstalledPacks.count(), max: maxPacks)
+                } else {
+                    paywallTrigger = .settings
+                }
+            })
+        }
+        .sheet(item: $paywallTrigger, onDismiss: {
             #if DEBUG
             exportOutroLogo = AppSettings.exportOutroLogo
             limitProjectSlots = AppSettings.limitProjectSlots
             #endif
-        }) {
-            PaywallSheet(source: "settings")
+        }) { trigger in
+            PaywallSheet(trigger: trigger)
         }
         .sheet(isPresented: $showingSkeletonColorPicker) {
             FlexColorPickerSheet(initial: AppSettings.uiColor(fromRGB: skeletonColorRGB)) { picked in
@@ -142,6 +161,7 @@ struct AppSettingsSheet: View {
         AppSettings.monetizationEnabled = monetizationEnabled
         AppSettings.exportOutroLogo = exportOutroLogo
         AppSettings.limitProjectSlots = limitProjectSlots
+        Records.debugEarlyAdopterOverride = !simulateNewInstallCohort
         Analytics.refreshSuperProperties()
         #endif
     }
@@ -195,6 +215,9 @@ struct AppSettingsSheet: View {
             ) {
                 showingFileImporter = true
             }
+            if installedPackCount > 0 {
+                installedPacksRow(divider: true)
+            }
             linkRow(
                 "Privacy Policy",
                 systemImage: "arrow.up.right",
@@ -227,8 +250,17 @@ struct AppSettingsSheet: View {
             if monetizationEnabled {
                 switchRow("Outro logo", isOn: $exportOutroLogo, indent: 16, divider: true)
                 switchRow(
+                    "1.7+ limits",
+                    detail: simulateNewInstallCohort ? "30f, 3/3/3" : "50f, 6/6, ∞ packs",
+                    isOn: $simulateNewInstallCohort,
+                    indent: 16,
+                    divider: true
+                )
+                switchRow(
                     "Slot limits",
-                    detail: "\(AppSettings.defaultMaxProjectSlots) scenes, \(AppSettings.defaultMaxCustomItems) items",
+                    detail: simulateNewInstallCohort
+                        ? "3 scenes, 3 items, 3 packs"
+                        : "6 scenes, 6 items",
                     isOn: $limitProjectSlots,
                     indent: 16,
                     divider: true
@@ -282,6 +314,39 @@ struct AppSettingsSheet: View {
     }
     #endif
 
+    private func installedPacksRow(divider: Bool) -> some View {
+        #if DEBUG
+        let maxPacks: Int? = (monetizationEnabled && limitProjectSlots && simulateNewInstallCohort) ? 3 : nil
+        #else
+        let maxPacks = AppSettings.limitProjectSlots ? FreeLimits.maxInstalledPacks : nil
+        #endif
+        let isFull = maxPacks.map { installedPackCount >= $0 } ?? false
+        let countText = maxPacks.map { "\(installedPackCount) / \($0)" } ?? "\(installedPackCount)"
+        return row(divider: divider) {
+            Button {
+                showingInstalledPacks = true
+            } label: {
+                inset {
+                    HStack(spacing: 12) {
+                        Text("Installed packs")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(countText)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(isFull ? Self.limitRed : Color.white.opacity(0.55))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.7))
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Installed packs, \(countText)")
+        }
+    }
+
     private func proRow(divider: Bool) -> some View {
         let isPro = AppSettings.isPro
         return row(divider: divider) {
@@ -291,7 +356,7 @@ struct AppSettingsSheet: View {
 
     private func proButton(isPro: Bool) -> some View {
         let button = Button {
-            showingPaywall = true
+            paywallTrigger = .settings
         } label: {
             inset {
                 HStack(spacing: 12) {
@@ -470,7 +535,13 @@ struct AppSettingsSheet: View {
         case .success(let urls):
             guard let url = urls.first else { return }
             Task { @MainActor in
-                showToast(await IncomingFile.importURL(url))
+                switch await IncomingFile.importURL(url) {
+                case .imported(let message), .failed(let message):
+                    installedPackCount = InstalledPacks.count()
+                    showToast(message)
+                case .limitReached(let trigger, _):
+                    paywallTrigger = trigger
+                }
             }
         }
     }
@@ -519,4 +590,202 @@ struct AppSettingsSheet: View {
     }()
 
     private static let applyGreen = Color(red: 0x99 / 255, green: 0xc9 / 255, blue: 0x3c / 255)
+    private static let limitRed = Color(red: 0xD9 / 255, green: 0x38 / 255, blue: 0x3A / 255)
+}
+
+private struct InstalledPacksSheet: View {
+    var onUnlockPro: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var userPacks: [Pack] = []
+    @State private var pendingDelete: Pack?
+    @State private var toast = ""
+
+    private var maxPacks: Int? {
+        AppSettings.limitProjectSlots ? FreeLimits.maxInstalledPacks : nil
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topPanel
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let maxPacks {
+                        HStack(spacing: 8) {
+                            Text("IMPORTED PACKS")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(SkeletonChrome.toolLabel)
+                            Spacer(minLength: 8)
+                            Text("\(userPacks.count) / \(maxPacks) FREE")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(
+                                    userPacks.count >= maxPacks
+                                        ? Color(red: 0xD9 / 255, green: 0x38 / 255, blue: 0x3A / 255)
+                                        : Color.white.opacity(0.62)
+                                )
+                        }
+                    }
+
+                    if userPacks.isEmpty {
+                        Text("No imported packs installed.")
+                            .font(.system(size: 15))
+                            .foregroundStyle(Color.white.opacity(0.62))
+                            .padding(.vertical, 12)
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(Array(userPacks.enumerated()), id: \.element.name) { idx, pack in
+                                packRow(pack, divider: idx < userPacks.count - 1)
+                            }
+                        }
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color.white.opacity(0.05))
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+
+                    if let maxPacks, userPacks.count >= maxPacks {
+                        Button(action: onUnlockPro) {
+                            Text("Unlock Pro for unlimited packs")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(.black)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(SkeletonChrome.boneNew, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 18)
+                .padding(.bottom, 28)
+            }
+        }
+        .background(SkeletonChrome.pane.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(SkeletonChrome.pane)
+        .overlay {
+            if !toast.isEmpty {
+                Text(toast)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .background(Color.black.opacity(0.78))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .allowsHitTesting(false)
+            }
+        }
+        .task {
+            await reloadPacks()
+        }
+        .alert(
+            "Delete \(pendingDelete?.title ?? "")?",
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            )
+        ) {
+            Button("Delete", role: .destructive) {
+                if let pack = pendingDelete {
+                    pendingDelete = nil
+                    deletePack(pack)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                pendingDelete = nil
+            }
+        } message: {
+            Text("Removes the imported pack file from this device.")
+        }
+    }
+
+    private var topPanel: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                BackCircleButton { dismiss() }
+                Text("Installed Packs")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 10)
+            SkeletonChrome.bonesAccent.frame(height: 3)
+        }
+        .background(SkeletonChrome.pane)
+    }
+
+    private func packRow(_ pack: Pack, divider: Bool) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(pack.title)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text("\(pack.name) · \(pack.items.count) items")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.white.opacity(0.55))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button {
+                pendingDelete = pack
+            } label: {
+                Text("Delete")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color(red: 0xF2 / 255, green: 0x74 / 255, blue: 0x74 / 255))
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Delete \(pack.title)")
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .overlay(alignment: .bottom) {
+            if divider {
+                Rectangle()
+                    .fill(Color.white.opacity(0.18))
+                    .frame(height: 1)
+                    .padding(.leading, 16)
+            }
+        }
+    }
+
+    private func reloadPacks() async {
+        let all = await Manifest.shared.queryPacks(.empty())
+        userPacks = all.filter { InstalledPacks.contains($0.name) }
+    }
+
+    private func deletePack(_ pack: Pack) {
+        Task {
+            do {
+                try InstalledPacks.delete(pack.name)
+                userPacks.removeAll { $0.name == pack.name }
+                ThumbCache.drop(packName: pack.name)
+                _ = await Manifest.shared.requestRemoveUserPack(pack.name)
+                NotificationCenter.default.post(name: .installedPacksDidChange, object: nil)
+                showToast("Pack deleted")
+            } catch {
+                showToast(ItemLoadError.text(error))
+            }
+        }
+    }
+
+    private func showToast(_ text: String) {
+        toast = text
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if toast == text {
+                toast = ""
+            }
+        }
+    }
 }

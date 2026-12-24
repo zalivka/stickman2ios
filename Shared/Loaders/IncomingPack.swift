@@ -4,11 +4,14 @@ import Foundation
 nonisolated enum IncomingPack {
     enum Failure: Error, CustomStringConvertible {
         case rejected(String)
+        case packLimitReached(used: Int, max: Int)
 
         var description: String {
             switch self {
             case .rejected(let message):
                 return message
+            case .packLimitReached(_, let max):
+                return "Free version is limited to \(max) imported packs. Delete a pack or upgrade to Pro."
             }
         }
     }
@@ -20,9 +23,10 @@ nonisolated enum IncomingPack {
                 url.stopAccessingSecurityScopedResource()
             }
         }
+        let enforceLimit = await MainActor.run { AppSettings.limitProjectSlots }
         var label = url.lastPathComponent
         do {
-            let pack = try install(url, label: &label)
+            let pack = try install(url, label: &label, enforceLimit: enforceLimit)
             _ = await Manifest.shared.requestReloadPack(pack.name)
             guard Manifest.shared.pack(named: pack.name) != nil else {
                 throw Failure.rejected("Could not install \(pack.name): the pack did not load")
@@ -36,7 +40,7 @@ nonisolated enum IncomingPack {
         }
     }
 
-    private static func install(_ url: URL, label: inout String) throws -> Pack {
+    private static func install(_ url: URL, label: inout String, enforceLimit: Bool) throws -> Pack {
         let values: URLResourceValues
         do {
             values = try url.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey])
@@ -73,6 +77,12 @@ nonisolated enum IncomingPack {
         }
         if InstalledPacks.isBundledName(meta.mSysName) {
             throw ZipError(message: "that pack is already in the app")
+        }
+        if enforceLimit,
+           let maxPacks = FreeLimits.maxInstalledPacks,
+           !InstalledPacks.canInstall(sysName: meta.mSysName, maxPacks: maxPacks)
+        {
+            throw Failure.packLimitReached(used: InstalledPacks.count(), max: maxPacks)
         }
         let pack = try Manifest.validateUserPack(index: index, packName: meta.mSysName)
         try commit(zip, sysName: meta.mSysName)

@@ -8,7 +8,7 @@ extension Notification.Name {
 enum IncomingScene {
     enum Failure: Error, CustomStringConvertible {
         case notAScene
-        case slotLimitReached(Int)
+        case slotLimitReached(used: Int, max: Int)
         case readFailed(Error)
         case writeFailed(Error)
 
@@ -16,7 +16,7 @@ enum IncomingScene {
             switch self {
             case .notAScene:
                 return "This file is not a scene. It has no model.xml."
-            case .slotLimitReached(let maxSlots):
+            case .slotLimitReached(_, let maxSlots):
                 return "Free version is limited to \(maxSlots) saved projects. Delete a scene or upgrade to Pro."
             case .readFailed(let error):
                 return "Could not read the scene: \(error.localizedDescription)"
@@ -53,7 +53,7 @@ enum IncomingScene {
             throw SceneLoadError(message: "Illegal scene name '\(name)'")
         }
         if AppSettings.limitProjectSlots && !SavedScenes.canSave(name: name) {
-            throw Failure.slotLimitReached(AppSettings.defaultMaxProjectSlots)
+            throw Failure.slotLimitReached(used: SavedScenes.collectSaved().count, max: FreeLimits.maxProjectSlots)
         }
         let dest = SceneSaver.savedDirectory().appendingPathComponent("\(name).\(SceneSaver.ext)")
         do {
@@ -67,27 +67,69 @@ enum IncomingScene {
     }
 }
 
+enum ImportOutcome {
+    case imported(String)
+    case limitReached(PaywallTrigger, fallbackMessage: String)
+    case failed(String)
+}
+
 enum IncomingFile {
-    static func importURL(_ url: URL) async -> String {
+    static func importURL(_ url: URL) async -> ImportOutcome {
         do {
             switch url.pathExtension.lowercased() {
             case CustomItems.ext:
                 try await IncomingItem.importURL(url)
                 Analytics.event("entry_item")
-                return "Item copied"
+                return .imported("Item copied")
             case SceneSaver.ext:
                 try await IncomingScene.importURL(url)
                 Analytics.event("entry_saved")
-                return "Scene copied"
+                return .imported("Scene copied")
             case InstalledPacks.ext:
                 let pack = try await IncomingPack.importURL(url)
                 Analytics.event("entry_pack")
-                return "Installing \(pack.name), version \(pack.version)"
+                return .imported("Installing \(pack.name), version \(pack.version)")
             default:
-                return "This file is not a scene (.ats), an item (.ati), or a pack (.atp)."
+                return .failed("This file is not a scene (.ats), an item (.ati), or a pack (.atp).")
             }
+        } catch let failure as IncomingScene.Failure {
+            if case .slotLimitReached(let used, let max) = failure {
+                Analytics.event("slots_limit_hit", [
+                    "location": "import",
+                    "saved_count": used
+                ])
+                return .limitReached(
+                    .projectSlotsLimit(used: used, max: max, origin: "import"),
+                    fallbackMessage: failure.description
+                )
+            }
+            return .failed(failure.description)
+        } catch let failure as IncomingItem.Failure {
+            if case .slotLimitReached(let used, let max) = failure {
+                Analytics.event("item_slots_limit_hit", [
+                    "location": "import",
+                    "items_count": used
+                ])
+                return .limitReached(
+                    .customItemSlotsLimit(used: used, max: max, origin: "import"),
+                    fallbackMessage: failure.description
+                )
+            }
+            return .failed(failure.description)
+        } catch let failure as IncomingPack.Failure {
+            if case .packLimitReached(let used, let max) = failure {
+                Analytics.event("pack_limit_hit", [
+                    "location": "import",
+                    "packs_count": used
+                ])
+                return .limitReached(
+                    .packLimit(used: used, max: max),
+                    fallbackMessage: failure.description
+                )
+            }
+            return .failed(failure.description)
         } catch {
-            return ItemLoadError.text(error)
+            return .failed(ItemLoadError.text(error))
         }
     }
 }
