@@ -615,6 +615,7 @@ struct StickmanFrame {
     var bgMove: PictureMove = .identity
     var cameraMove: PictureMove = .identity
     var cameraEffect: CameraEffect = .none
+    var backgroundEffect: CameraEffect = .none
     var originFrameIndex: Int = 0
     var slaves = SlavesRegistry()
 
@@ -1249,6 +1250,7 @@ struct StickmanScene {
     var unitTweens = UnitTweenStorage()
     var cameraTweens = CameraTweenStorage()
     var backgroundTweens = BackgroundTweenStorage()
+    var backgroundColorTweens = CameraTweenStorage(owner: .backgroundColor)
     var audio = SceneAudio()
 
     /// Android `CartoonStage.makeOneFrameStage` — one empty frame at `LARGE_L` 640×480.
@@ -1322,6 +1324,7 @@ struct StickmanScene {
             try retweenReconciled(unitTweens.reconcileInsert(at: insertIndex, oldFrameCount: oldCount))
             retweenCameraReconciled(cameraTweens.reconcileInsert(at: insertIndex, oldFrameCount: oldCount))
             retweenBackgroundReconciled(backgroundTweens.reconcileInsert(at: insertIndex, oldFrameCount: oldCount))
+            reconcileBackgroundColorInsert(at: insertIndex, count: 1)
         }
     }
 
@@ -1359,6 +1362,8 @@ struct StickmanScene {
         try retweenReconciled(unitTweens.reconcileDelete(deleted: unique, oldFrameCount: oldCount))
         retweenCameraReconciled(cameraTweens.reconcileDelete(deleted: unique, oldFrameCount: oldCount))
         retweenBackgroundReconciled(backgroundTweens.reconcileDelete(deleted: unique, oldFrameCount: oldCount))
+        let colors = backgroundColorTweens.reconcileDelete(deleted: unique, oldFrameCount: oldCount)
+        for span in colors { retweenBackgroundColorSpan(span) }
     }
 
     /// Android `Scene.pasteFrames` — insert after current, or at start when current is 0.
@@ -1407,7 +1412,13 @@ struct StickmanScene {
         unitTweens.clear()
         cameraTweens.clear()
         backgroundTweens.clear()
+        reconcileBackgroundColorInsert(at: insertAt, count: source.count)
         return inserted
+    }
+
+    private mutating func reconcileBackgroundColorInsert(at index: Int, count: Int) {
+        let spans = backgroundColorTweens.reconcileInsert(at: index, oldFrameCount: frames.count - count, count: count)
+        for span in spans { retweenBackgroundColorSpan(span) }
     }
 
     /// Android `Inbetweener.ensureStructureOnRange` — copy root+slaves onto frames if no name conflicts.
@@ -1478,6 +1489,7 @@ struct StickmanScene {
         return unitTweens.wouldInsertSplit(after: after)
             || cameraTweens.wouldInsertSplit(after: after)
             || backgroundTweens.wouldInsertSplit(after: after)
+            || backgroundColorTweens.wouldInsertSplit(after: after)
     }
 
     func isCameraPoseLocked(frameIndex: Int) -> Bool {
@@ -1534,6 +1546,40 @@ struct StickmanScene {
             }
         }
         return droppedForEffect
+    }
+
+    func isBackgroundColorLocked(frameIndex: Int) -> Bool {
+        backgroundColorTweens.isColorLocked(frameIndex: frameIndex)
+    }
+
+    /// Returns false if the span could not be retained. Never updates the asset or pose.
+    @discardableResult
+    mutating func retweenBackgroundColorSpan(_ span: CameraAutoTweenRange) -> Bool {
+        let start = span.fromFrame, end = span.toFrame
+        guard frames.indices.contains(start), frames.indices.contains(end), start < end,
+              frames[start].backgroundEffect.canTween(with: frames[end].backgroundEffect) else {
+            _ = backgroundColorTweens.removeExact(from: start, to: end, channel: .color)
+            return false
+        }
+        let source = frames[start].backgroundEffect, target = frames[end].backgroundEffect
+        for index in (start + 1)..<end {
+            frames[index].backgroundEffect = CameraMoveInterpolator.tweenEffect(
+                source, target, easing: span.easingType, strength: span.easingStrength,
+                frequency: span.shakeFrequency, t: Float(index - start) / Float(end - start)
+            )
+        }
+        return true
+    }
+
+    @discardableResult
+    mutating func retweenBackgroundColorEndpoints(frames edited: [Int]) -> Bool {
+        let indices = Set(edited)
+        var retained = true
+        for span in backgroundColorTweens.ranges
+        where indices.contains(span.fromFrame) || indices.contains(span.toFrame) {
+            if !retweenBackgroundColorSpan(span) { retained = false }
+        }
+        return retained
     }
 
     func isBackgroundPoseLocked(frameIndex: Int) -> Bool {

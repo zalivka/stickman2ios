@@ -44,26 +44,19 @@ enum CameraMoveInterpolator {
     }
 
     static func inbetweenEffect(
-        scene: StickmanScene,
-        originIndex: Int,
+        _ effect: KeyPath<StickmanFrame, CameraEffect>,
+        track: CameraTweenStorage?,
+        scene: StickmanScene?,
+        originIndex: Int?,
         frame1: StickmanFrame,
         frame2: StickmanFrame,
-        step: Int,
-        framesNumber: Int
+        localProgress: Float
     ) -> CameraEffect {
-        if framesNumber <= 0 {
-            assertionFailure("CameraMoveInterpolator framesNumber must be > 0, got \(framesNumber)")
-            return frame2.cameraEffect
-        }
-        if step < 0 || step >= framesNumber {
-            assertionFailure("CameraMoveInterpolator step \(step) out of \(framesNumber)")
-            return frame2.cameraEffect
-        }
-        let localProgress = Float(step + 1) / Float(framesNumber + 1)
-        if let span = scene.cameraTweens.findColorForSpan(from: originIndex, to: originIndex + 1),
+        if let scene, let originIndex,
+           let span = track?.findColorForSpan(from: originIndex, to: originIndex + 1),
            span.fromFrame >= 0, span.toFrame < scene.frames.count {
-            let source = scene.frames[span.fromFrame].cameraEffect
-            let target = scene.frames[span.toFrame].cameraEffect
+            let source = scene.frames[span.fromFrame][keyPath: effect]
+            let target = scene.frames[span.toFrame][keyPath: effect]
             let spanProgress = span.progress(originIndex: originIndex, localProgress: localProgress)
             return tweenEffect(
                 source,
@@ -75,8 +68,8 @@ enum CameraMoveInterpolator {
             )
         }
         return tweenEffect(
-            frame1.cameraEffect,
-            frame2.cameraEffect,
+            frame1[keyPath: effect],
+            frame2[keyPath: effect],
             easing: .NO,
             strength: Easing.defaultStrength,
             t: localProgress

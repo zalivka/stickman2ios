@@ -25,6 +25,7 @@ enum FrameRasterizer {
         let background = try resolveBackground(
             name: frame.bgName,
             move: frame.bgMove,
+            effect: frame.backgroundEffect,
             backgrounds: backgrounds,
             sceneWidth: sceneWidth,
             sceneHeight: sceneHeight
@@ -80,6 +81,7 @@ enum FrameRasterizer {
     private static func resolveBackground(
         name: String?,
         move: PictureMove,
+        effect: CameraEffect,
         backgrounds: BackgroundAssets,
         sceneWidth: CGFloat,
         sceneHeight: CGFloat
@@ -92,15 +94,29 @@ enum FrameRasterizer {
             guard let image = backgrounds.image(for: name) else {
                 throw SceneLoadError(message: "FrameRasterizer missing background '\(name)'")
             }
-            return .image(image, move, sampleScale: backgrounds.sampleScale(for: name))
+            return .image(effect.applyUnitColorMatrix(to: image), move, sampleScale: backgrounds.sampleScale(for: name))
         }
         if name.hasPrefix("#") {
             guard let rgba = HexRGB.parse(name) else {
                 return .sceneFill(rect: rect)
             }
-            return .color(UIColor(red: rgba.r, green: rgba.g, blue: rgba.b, alpha: rgba.a).cgColor, rect: rect)
+            return .color(filteredColor(rgba, effect: effect).cgColor, rect: rect)
         }
         throw SceneLoadError(message: "FrameRasterizer unknown bg_name '\(name)'")
+    }
+
+    private static func filteredColor(
+        _ rgba: (r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat),
+        effect: CameraEffect
+    ) -> UIColor {
+        guard let m = effect.unitColorMatrix else {
+            return UIColor(red: rgba.r, green: rgba.g, blue: rgba.b, alpha: rgba.a)
+        }
+        let r = Float(rgba.r), g = Float(rgba.g), b = Float(rgba.b)
+        let nr = min(max(m[0] * r + m[1] * g + m[2] * b + m[4], 0), 1)
+        let ng = min(max(m[5] * r + m[6] * g + m[7] * b + m[9], 0), 1)
+        let nb = min(max(m[10] * r + m[11] * g + m[12] * b + m[14], 0), 1)
+        return UIColor(red: CGFloat(nr), green: CGFloat(ng), blue: CGFloat(nb), alpha: rgba.a)
     }
 
     private static func drawBackground(_ background: BackgroundDraw, context: CGContext) {
@@ -271,17 +287,7 @@ enum FrameRasterizer {
         }
         guard let start = drawn.point(optionalId: 1), let end = drawn.point(optionalId: 2) else { return }
         let angle = atan2(end.y - start.y, end.x - start.x)
-        let rgba = bubble.rgba
-        let color: UIColor
-        if let m = drawn.effect.unitColorMatrix {
-            let r = Float(rgba.r), g = Float(rgba.g), b = Float(rgba.b)
-            let nr = min(max(m[0] * r + m[1] * g + m[2] * b + m[4], 0), 1)
-            let ng = min(max(m[5] * r + m[6] * g + m[7] * b + m[9], 0), 1)
-            let nb = min(max(m[10] * r + m[11] * g + m[12] * b + m[14], 0), 1)
-            color = UIColor(red: CGFloat(nr), green: CGFloat(ng), blue: CGFloat(nb), alpha: rgba.a)
-        } else {
-            color = UIColor(red: rgba.r, green: rgba.g, blue: rgba.b, alpha: rgba.a)
-        }
+        let color = filteredColor(bubble.rgba, effect: drawn.effect)
         let font = UIFont.systemFont(ofSize: bubble.fontSize)
         let attributes: [NSAttributedString.Key: Any] = [
             .font: font,

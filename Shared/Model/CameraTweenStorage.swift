@@ -41,8 +41,17 @@ struct CameraAutoTweenRange: TweenSpanProtocol {
 }
 
 struct CameraTweenStorage: Equatable {
-    static let ownerType = "camera"
-    static let archiveName = "camera_tweens_v1.txt"
+    enum Owner: String {
+        case camera
+        case backgroundColor = "background_color"
+    }
+
+    let owner: Owner
+    var archiveName: String { "\(owner.rawValue)_tweens_v1.txt" }
+
+    init(owner: Owner = .camera) {
+        self.owner = owner
+    }
 
     var ranges: [CameraAutoTweenRange] = []
     var nextSegmentNumber = 1
@@ -58,6 +67,7 @@ struct CameraTweenStorage: Equatable {
         channel: TweenChannel = .both,
         frameCount: Int
     ) {
+        let channel: TweenChannel = owner == .backgroundColor ? .color : channel
         let from = min(fromFrame, toFrame)
         let to = max(fromFrame, toFrame)
         if from < 0 || to >= frameCount {
@@ -163,16 +173,17 @@ struct CameraTweenStorage: Equatable {
         return ranges.contains { $0.fromFrame <= index && index < $0.toFrame }
     }
 
-    mutating func reconcileInsert(at index: Int, oldFrameCount: Int) -> [CameraAutoTweenRange] {
+    mutating func reconcileInsert(at index: Int, oldFrameCount: Int, count: Int = 1) -> [CameraAutoTweenRange] {
         let (next, retween) = TweenSpanReconciler.reconcileInsert(
             spans: ranges,
             at: index,
             oldFrameCount: oldFrameCount,
-            owner: "CameraTweenStorage"
+            owner: "CameraTweenStorage",
+            count: count
         )
         ranges = next
-        if oldFrameCount >= 1 && index >= 0 && index <= oldFrameCount {
-            ensureValid(frameCount: oldFrameCount + 1)
+        if oldFrameCount >= 1 && index >= 0 && index <= oldFrameCount && count > 0 {
+            ensureValid(frameCount: oldFrameCount + count)
         }
         return retween
     }
@@ -197,7 +208,7 @@ struct CameraTweenStorage: Equatable {
                 return nil
             }
             return PersistedSpan(
-                ownerType: Self.ownerType,
+                ownerType: owner.rawValue,
                 segmentNumber: span.segmentNumber,
                 fromFrameId: scene.frames[span.fromFrame].id,
                 toFrameId: scene.frames[span.toFrame].id,
@@ -209,7 +220,9 @@ struct CameraTweenStorage: Equatable {
             )
         }
         do {
-            return try JSONEncoder().encode(Archive(spans: spans))
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            return try encoder.encode(Archive(spans: spans))
         } catch {
             throw SceneLoadError(message: "CameraTweenStorage encode: \(error)")
         }
@@ -220,7 +233,7 @@ struct CameraTweenStorage: Equatable {
         do {
             archive = try JSONDecoder().decode(Archive.self, from: data)
         } catch {
-            throw SceneLoadError(message: "CameraTweenStorage camera_tweens_v1.txt JSON: \(error)")
+            throw SceneLoadError(message: "CameraTweenStorage \(archiveName) JSON: \(error)")
         }
         clear()
         var idToIndex: [Int: Int] = [:]
@@ -228,7 +241,7 @@ struct CameraTweenStorage: Equatable {
             idToIndex[frame.id] = index
         }
         for persisted in archive.spans {
-            if persisted.ownerType != Self.ownerType {
+            if persisted.ownerType != owner.rawValue {
                 continue
             }
             guard let fromIndex = idToIndex[persisted.fromFrameId],
@@ -241,7 +254,7 @@ struct CameraTweenStorage: Equatable {
             if from >= to {
                 continue
             }
-            let channel = persisted.channel ?? .both
+            let channel: TweenChannel = owner == .backgroundColor ? .color : (persisted.channel ?? .both)
             if findIntersecting(from: from, to: to, channel: channel) != nil {
                 continue
             }

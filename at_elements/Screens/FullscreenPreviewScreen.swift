@@ -160,6 +160,7 @@ struct FullscreenPreviewScreen: View {
             backgrounds: backgrounds,
             bgName: movie.currentFrameOrNil?.bgName,
             bgMove: movie.currentFrameOrNil?.bgMove ?? .identity,
+            backgroundEffect: movie.currentFrameOrNil?.backgroundEffect ?? .none,
             cameraMove: movie.currentFrameOrNil?.cameraMove ?? .identity,
             cameraEffect: movie.currentFrameOrNil?.cameraEffect ?? .none,
             sceneWidth: movie.width,

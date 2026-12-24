@@ -110,6 +110,7 @@ enum SceneThumbRenderer {
             backgrounds: backgrounds,
             bgName: frame.bgName,
             bgMove: frame.bgMove,
+            backgroundEffect: frame.backgroundEffect,
             cameraMove: frame.cameraMove,
             cameraEffect: frame.cameraEffect,
             sceneWidth: scene.width,

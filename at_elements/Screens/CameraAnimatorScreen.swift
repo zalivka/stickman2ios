@@ -70,6 +70,7 @@ struct CameraAnimatorScreen: View {
                     backgrounds: backgrounds,
                     bgName: scene.currentFrameOrNil?.bgName,
                     bgMove: scene.currentFrameOrNil?.bgMove ?? .identity,
+                    backgroundEffect: scene.currentFrameOrNil?.backgroundEffect ?? .none,
                     cameraMove: scene.currentFrameOrNil?.cameraMove ?? .identity,
                     cameraEffect: scene.currentFrameOrNil?.cameraEffect ?? .none,
                     sceneWidth: scene.width,

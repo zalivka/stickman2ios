@@ -87,8 +87,8 @@ enum SceneSaver {
         if !scene.unitTweens.isEmpty {
             files.append((name: UnitTweenStorage.archiveName, data: try scene.unitTweens.encodeArchive(scene: scene)))
         }
-        if !scene.cameraTweens.isEmpty {
-            files.append((name: CameraTweenStorage.archiveName, data: try scene.cameraTweens.encodeArchive(scene: scene)))
+        for storage in [scene.cameraTweens, scene.backgroundColorTweens] where !storage.isEmpty {
+            files.append((name: storage.archiveName, data: try storage.encodeArchive(scene: scene)))
         }
         if !scene.backgroundTweens.isEmpty {
             files.append((name: BackgroundTweenStorage.archiveName, data: try scene.backgroundTweens.encodeArchive(scene: scene)))
@@ -126,8 +126,8 @@ enum SceneSaver {
             }
             bytes.append(archive)
         }
-        if !scene.cameraTweens.isEmpty {
-            guard let archive = try? scene.cameraTweens.encodeArchive(scene: scene) else {
+        for storage in [scene.cameraTweens, scene.backgroundColorTweens] where !storage.isEmpty {
+            guard let archive = try? storage.encodeArchive(scene: scene) else {
                 return nil
             }
             bytes.append(archive)

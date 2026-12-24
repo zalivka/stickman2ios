@@ -1,57 +1,80 @@
 import Combine
 import Foundation
 
-/// Android `SceneUndoManager` — selection snapshots plus lean insert/delete. Cap 12.
 final class SceneUndo: ObservableObject {
     static let cap = 12
 
-    enum Entry {
-        case selection(
-            frames: [StickmanFrame],
-            tweens: UnitTweenStorage,
-            cameraTweens: CameraTweenStorage,
-            backgroundTweens: BackgroundTweenStorage,
-            audio: [SceneAudioClip]
-        )
-        case inserted(
-            ids: [Int],
-            currentIndex: Int,
-            animations: [String: FBFAnimation],
-            tweens: UnitTweenStorage,
-            cameraTweens: CameraTweenStorage,
-            backgroundTweens: BackgroundTweenStorage,
-            audio: [SceneAudioClip]
-        )
-        case deleted(
-            frames: [StickmanFrame],
-            at: Int,
-            currentIndex: Int,
-            animations: [String: FBFAnimation],
-            tweens: UnitTweenStorage,
-            cameraTweens: CameraTweenStorage,
-            backgroundTweens: BackgroundTweenStorage,
-            audio: [SceneAudioClip]
-        )
-        case timeline(
-            frames: [StickmanFrame],
-            currentIndex: Int,
-            animations: [String: FBFAnimation],
-            speed: SpeedModifier,
-            tweens: UnitTweenStorage,
-            cameraTweens: CameraTweenStorage,
-            backgroundTweens: BackgroundTweenStorage,
-            audio: [SceneAudioClip]
-        )
-        case sceneProps(
-            width: CGFloat,
-            height: CGFloat,
-            interframes: Int,
-            noInterpolation: Bool,
-            noInterpolationFrames: Int
-        )
+    private struct Tracks {
+        let units: UnitTweenStorage
+        let camera: CameraTweenStorage
+        let background: BackgroundTweenStorage
+        let backgroundColor: CameraTweenStorage
+        let audio: [SceneAudioClip]
+
+        init(_ scene: StickmanScene) {
+            units = scene.unitTweens
+            camera = scene.cameraTweens
+            background = scene.backgroundTweens
+            backgroundColor = scene.backgroundColorTweens
+            audio = scene.audio.clips
+        }
+
+        func restore(into scene: inout StickmanScene) {
+            scene.unitTweens = units
+            scene.cameraTweens = camera
+            scene.backgroundTweens = background
+            scene.backgroundColorTweens = backgroundColor
+            scene.audio.clips = audio
+        }
     }
 
-    @Published private(set) var stack: [Entry] = []
+    private enum Entry {
+        case selection([StickmanFrame], Tracks)
+        case timeline([StickmanFrame], Int, [String: FBFAnimation], SpeedModifier, Tracks)
+        case sceneProps(CGFloat, CGFloat, Int, Bool, Int)
+
+        static func timelineSnapshot(_ scene: StickmanScene) -> Entry {
+            .timeline(scene.frames, scene.currentIndex, scene.unitAnimations, scene.speedModifier, Tracks(scene))
+        }
+
+        static func properties(_ scene: StickmanScene) -> Entry {
+            .sceneProps(scene.width, scene.height, scene.interframes, scene.noInterpolation, scene.noInterpolationFrames)
+        }
+
+        func apply(to scene: inout StickmanScene) throws {
+            switch self {
+            case .selection(let frames, let tracks):
+                let indices = try frames.map { frame in
+                    guard let index = scene.frames.firstIndex(where: { $0.id == frame.id }) else {
+                        throw SceneLoadError(message: "SceneUndo missing frame id \(frame.id)")
+                    }
+                    return index
+                }
+                let restored = try frames.map { try $0.clone() }
+                for (index, frame) in zip(indices, restored) {
+                    scene.frames[index] = frame
+                }
+                tracks.restore(into: &scene)
+            case .timeline(let frames, let currentIndex, let animations, let speed, let tracks):
+                guard frames.indices.contains(currentIndex) else {
+                    throw SceneLoadError(message: "SceneUndo timeline restore currentIndex \(currentIndex) out of \(frames.count)")
+                }
+                scene.frames = try frames.map { try $0.clone() }
+                scene.unitAnimations = animations
+                scene.speedModifier = speed
+                tracks.restore(into: &scene)
+                scene.currentIndex = currentIndex
+            case .sceneProps(let width, let height, let interframes, let noInterpolation, let noInterpolationFrames):
+                scene.width = width
+                scene.height = height
+                scene.interframes = interframes
+                scene.noInterpolation = noInterpolation
+                scene.noInterpolationFrames = noInterpolationFrames
+            }
+        }
+    }
+
+    @Published private var stack: [Entry] = []
 
     var canUndo: Bool { !stack.isEmpty }
 
@@ -62,183 +85,49 @@ final class SceneUndo: ObservableObject {
         // Endpoint edits can regenerate frames outside the selection, across multiple channels.
         let targets = Set(indices)
         var affected = targets
-        for span in scene.unitTweens.ranges {
-            let frames = span.fromFrame...span.toFrame
+        func include(_ frames: ClosedRange<Int>) {
             if !targets.isDisjoint(with: frames) {
                 affected.formUnion(frames)
             }
         }
+        for span in scene.unitTweens.ranges { include(span.fromFrame...span.toFrame) }
+        for span in scene.backgroundColorTweens.ranges { include(span.fromFrame...span.toFrame) }
         let frames = try affected.sorted().map { index in
             guard scene.frames.indices.contains(index) else {
                 throw SceneLoadError(message: "SceneUndo selection \(index) out of \(scene.frames.count)")
             }
             return scene.frames[index]
         }
-        push(.selection(
-            frames: frames,
-            tweens: scene.unitTweens,
-            cameraTweens: scene.cameraTweens,
-            backgroundTweens: scene.backgroundTweens,
-            audio: scene.audio.clips
-        ))
+        push(.selection(frames, Tracks(scene)))
     }
 
-    /// Discards all undo history. Used when the whole scene is replaced
-    /// (debug tutorial relaunch): old entries reference dead frame ids.
     func clear() {
         stack.removeAll()
     }
 
-    func commitFramesInserted(
-        ids: [Int],
-        currentIndex: Int,
-        animations: [String: FBFAnimation],
-        tweens: UnitTweenStorage,
-        cameraTweens: CameraTweenStorage,
-        backgroundTweens: BackgroundTweenStorage,
-        audio: [SceneAudioClip]
-    ) {
-        if ids.isEmpty {
-            assertionFailure("SceneUndo commitFramesInserted empty")
-            return
-        }
-        push(.inserted(
-            ids: ids,
-            currentIndex: currentIndex,
-            animations: animations,
-            tweens: tweens,
-            cameraTweens: cameraTweens,
-            backgroundTweens: backgroundTweens,
-            audio: audio
-        ))
-    }
-
-    func commitFramesDeleted(
-        frames: [StickmanFrame],
-        at: Int,
-        currentIndex: Int,
-        animations: [String: FBFAnimation],
-        tweens: UnitTweenStorage,
-        cameraTweens: CameraTweenStorage,
-        backgroundTweens: BackgroundTweenStorage,
-        audio: [SceneAudioClip]
-    ) {
-        if frames.isEmpty {
-            assertionFailure("SceneUndo commitFramesDeleted empty")
-            return
-        }
-        push(.deleted(
-            frames: frames,
-            at: at,
-            currentIndex: currentIndex,
-            animations: animations,
-            tweens: tweens,
-            cameraTweens: cameraTweens,
-            backgroundTweens: backgroundTweens,
-            audio: audio
-        ))
+    /// Insert, delete and paste can rebake surviving frames. Keep the copy-on-write timeline,
+    /// not just inserted IDs or deleted frames, and publish history only after a successful edit.
+    func editTimeline(in scene: inout StickmanScene, _ edit: (inout StickmanScene) throws -> Void) rethrows {
+        var edited = scene
+        try edit(&edited)
+        push(.timelineSnapshot(scene))
+        scene = edited
     }
 
     func commitSceneProps(from scene: StickmanScene) {
-        push(.sceneProps(
-            width: scene.width,
-            height: scene.height,
-            interframes: scene.interframes,
-            noInterpolation: scene.noInterpolation,
-            noInterpolationFrames: scene.noInterpolationFrames
-        ))
+        push(.properties(scene))
     }
 
     func commitTimeline(from scene: StickmanScene) throws {
-        push(.timeline(
-            frames: scene.frames,
-            currentIndex: scene.currentIndex,
-            animations: scene.unitAnimations,
-            speed: scene.speedModifier,
-            tweens: scene.unitTweens,
-            cameraTweens: scene.cameraTweens,
-            backgroundTweens: scene.backgroundTweens,
-            audio: scene.audio.clips
-        ))
+        push(.timelineSnapshot(scene))
     }
 
     func restore(into scene: inout StickmanScene) throws {
-        guard let entry = stack.popLast() else {
+        guard let entry = stack.last else {
             throw SceneLoadError(message: "SceneUndo restore empty")
         }
-        switch entry {
-        case .selection(let frames, let tweens, let cameraTweens, let backgroundTweens, let audio):
-            for src in frames {
-                guard let index = scene.frames.firstIndex(where: { $0.id == src.id }) else {
-                    throw SceneLoadError(message: "SceneUndo missing frame id \(src.id)")
-                }
-                scene.frames[index] = try src.clone()
-            }
-            scene.unitTweens = tweens
-            scene.cameraTweens = cameraTweens
-            scene.backgroundTweens = backgroundTweens
-            scene.audio.clips = audio
-        case .inserted(let ids, let currentIndex, let animations, let tweens, let cameraTweens, let backgroundTweens, let audio):
-            for id in ids {
-                if !scene.frames.contains(where: { $0.id == id }) {
-                    throw SceneLoadError(message: "SceneUndo inserted id \(id) missing")
-                }
-            }
-            scene.frames.removeAll { ids.contains($0.id) }
-            if scene.frames.isEmpty {
-                throw SceneLoadError(message: "SceneUndo undo insert left no frames")
-            }
-            scene.unitAnimations = animations
-            scene.unitTweens = tweens
-            scene.cameraTweens = cameraTweens
-            scene.backgroundTweens = backgroundTweens
-            scene.audio.clips = audio
-            scene.currentIndex = min(max(currentIndex, 0), scene.frames.count - 1)
-            scene.speedModifier.adjustTo(frameCount: scene.frames.count)
-        case .deleted(let frames, let at, let currentIndex, let animations, let tweens, let cameraTweens, let backgroundTweens, let audio):
-            if at < 0 || at > scene.frames.count {
-                throw SceneLoadError(message: "SceneUndo delete restore at \(at) out of \(scene.frames.count)")
-            }
-            var cursor = at
-            for frame in frames {
-                if scene.frames.contains(where: { $0.id == frame.id }) {
-                    throw SceneLoadError(message: "SceneUndo delete restore id \(frame.id) already present")
-                }
-                scene.frames.insert(try frame.clone(), at: cursor)
-                cursor += 1
-            }
-            scene.unitAnimations = animations
-            scene.unitTweens = tweens
-            scene.cameraTweens = cameraTweens
-            scene.backgroundTweens = backgroundTweens
-            scene.audio.clips = audio
-            if currentIndex < 0 || currentIndex >= scene.frames.count {
-                throw SceneLoadError(message: "SceneUndo delete restore currentIndex \(currentIndex) out of \(scene.frames.count)")
-            }
-            scene.currentIndex = currentIndex
-            scene.speedModifier.adjustTo(frameCount: scene.frames.count)
-        case .timeline(let frames, let currentIndex, let animations, let speed, let tweens, let cameraTweens, let backgroundTweens, let audio):
-            if frames.isEmpty {
-                throw SceneLoadError(message: "SceneUndo timeline restore empty")
-            }
-            scene.frames = try frames.map { try $0.clone() }
-            scene.unitAnimations = animations
-            scene.speedModifier = speed
-            scene.unitTweens = tweens
-            scene.cameraTweens = cameraTweens
-            scene.backgroundTweens = backgroundTweens
-            scene.audio.clips = audio
-            if currentIndex < 0 || currentIndex >= scene.frames.count {
-                throw SceneLoadError(message: "SceneUndo timeline restore currentIndex \(currentIndex) out of \(scene.frames.count)")
-            }
-            scene.currentIndex = currentIndex
-        case .sceneProps(let width, let height, let interframes, let noInterpolation, let noInterpolationFrames):
-            scene.width = width
-            scene.height = height
-            scene.interframes = interframes
-            scene.noInterpolation = noInterpolation
-            scene.noInterpolationFrames = noInterpolationFrames
-        }
+        try entry.apply(to: &scene)
+        stack.removeLast()
     }
 
     private func push(_ entry: Entry) {
@@ -247,5 +136,4 @@ final class SceneUndo: ObservableObject {
             stack.removeFirst()
         }
     }
-
 }

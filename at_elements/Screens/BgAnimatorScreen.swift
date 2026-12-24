@@ -83,10 +83,26 @@ struct BgAnimatorScreen: View {
     @State private var showingChooser = false
     @State private var pendingRangeBg: String?
     @State private var showingTweenRange = false
-    @State private var showingTweenEasing = false
-    @State private var tweenDraftRange: ClosedRange<Int> = 0...0
-    @State private var tweenApplyRange: ClosedRange<Int>?
-    @State private var tweenApplyBgName: String?
+    @State private var showingEffects = false
+    @State private var powerRange: ClosedRange<Int>?
+    @State private var tweenTarget: TweenTarget?
+    @State private var pendingTween: TweenTarget?
+    @State private var replacement: TweenChoice?
+    @State private var confirmReplacement = false
+
+    private struct TweenTarget: Identifiable {
+        let id = UUID()
+        let bounds: ClosedRange<Int>
+        let channel: TweenChannel
+        let bgName: String
+    }
+
+    private struct TweenChoice {
+        let target: TweenTarget
+        let easing: TweenEasing
+        let strength: Float
+        let frequency: Float
+    }
     @State private var drawSession: DrawSession?
     @State private var toast = ""
     @State private var singleFramePrompt: SingleFrameApplyPrompt?
@@ -109,12 +125,6 @@ struct BgAnimatorScreen: View {
                 frameCount: scene.wrappedValue.frames.count
             )
         )
-        _tweenDraftRange = State(
-            initialValue: RangePicker.suggestedTweenRange(
-                current: scene.wrappedValue.currentIndex,
-                frameCount: scene.wrappedValue.frames.count
-            )
-        )
         _extraColors = State(initialValue: Self.nonStandardSolids(in: scene.wrappedValue))
         _tempBackgrounds = State(initialValue: Self.distinctBackgrounds(in: scene.wrappedValue))
     }
@@ -122,6 +132,7 @@ struct BgAnimatorScreen: View {
     var body: some View {
         let names = stripNames
         let isPictureStrip = !names.allSatisfy { $0.hasPrefix("#") }
+        let sidebarWidth = showingEffects ? CameraEffectPanel.width : BackgroundStrip.width(pictureMode: isPictureStrip)
         let colorMap = Self.buildBgColorMap(names: names)
         let colorForBg: (String) -> Color = { bgName in
             if let cached = colorMap[bgName] {
@@ -134,6 +145,11 @@ struct BgAnimatorScreen: View {
                 MainPanel(
                     onPlay: { showingPreview = true },
                     playEnabled: scene.frames.count >= 2,
+                    onCameraEffects: {
+                        singleFramePrompt = nil
+                        showingEffects.toggle()
+                    },
+                    cameraEffectsActivated: showingEffects,
                     onDraw: openDraw,
                     onAdd: { showingChooser = true },
                     onUndo: performUndo,
@@ -144,18 +160,30 @@ struct BgAnimatorScreen: View {
                 )
                 ZStack(alignment: .leading) {
                     workArea
-                    BackgroundStrip(
-                        names: names,
-                        pictureMode: isPictureStrip,
-                        backgrounds: backgrounds,
-                        selected: scene.currentFrameOrNil?.bgName,
-                        canApplyRange: scene.frames.count >= 2,
-                        frameColor: colorForBg,
-                        onPick: applyBackground,
-                        onApplyRange: beginRangePick,
-                        onEdit: { openEdit(bgName: $0) },
-                        onAdd: { showingColorPicker = true }
-                    )
+                    if showingEffects {
+                        CameraEffectPanel(
+                            effect: currentEffect,
+                            locked: colorLocked,
+                            onSelectKind: { selectEffect($0, currentEffect.colorIndex) },
+                            onSelectColor: selectEffect,
+                            onPickCustomColor: pickEffectColor
+                        )
+                        .padding(.top, 60)
+                        .background(CameraEffectPanel.pane)
+                    } else {
+                        BackgroundStrip(
+                            names: names,
+                            pictureMode: isPictureStrip,
+                            backgrounds: backgrounds,
+                            selected: scene.currentFrameOrNil?.bgName,
+                            canApplyRange: scene.frames.count >= 2,
+                            frameColor: colorForBg,
+                            onPick: applyBackground,
+                            onApplyRange: beginRangePick,
+                            onEdit: { openEdit(bgName: $0) },
+                            onAdd: { showingColorPicker = true }
+                        )
+                    }
                 }
             }
         }
@@ -181,9 +209,7 @@ struct BgAnimatorScreen: View {
                         return colorForBg(bgName)
                     },
                     rangeTickColor: { frameIndex in
-                        if let span = scene.backgroundTweens.findContaining(frameIndex: frameIndex) {
-                            return span.easingType.chipColor
-                        }
+                        if let color = tweenStickStyle(frameIndex).color { return color }
                         guard frameIndex >= 0, frameIndex < scene.frames.count else {
                             return VerticalRangeBar.tickColor
                         }
@@ -194,41 +220,19 @@ struct BgAnimatorScreen: View {
                 )
         }
         .overlay(alignment: .top) {
-            if navMode == .frames, let chip = currentBackgroundSpan {
-                HStack(spacing: 0) {
-                    Button {
-                        openTweenEasing(for: chip)
-                    } label: {
-                        Text(chip.easingType.displayName)
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .frame(minHeight: 40)
-                    }
-                    .background(chip.easingType.chipColor)
-                    Button {
-                        deleteCurrentTween()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
-                    }
-                    .background(Color(red: 0x1a / 255, green: 0x1a / 255, blue: 0x1a / 255))
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                .padding(.top, 10)
-                .frame(maxWidth: .infinity)
-                .padding(.leading, MainPanel.width + BackgroundStrip.width(pictureMode: isPictureStrip))
-                .padding(.trailing, SeekFramesBar.barWidth)
-                .paddingLeadingIsland()
-                .paddingTrailingIsland()
+            let chips = backgroundChips
+            if !chips.isEmpty {
+                TweenChipRow(chips: chips)
+                    .padding(.top, 10)
+                    .padding(.leading, MainPanel.width + sidebarWidth)
+                    .padding(.trailing, SeekFramesBar.barWidth)
+                    .paddingLeadingIsland()
+                    .paddingTrailingIsland()
             }
         }
         .overlay(alignment: .topLeading) {
             FullscreenBackButton(
-                extraLeading: (BackgroundStrip.width(pictureMode: isPictureStrip) - 44) / 2 - 8
+                extraLeading: (sidebarWidth - 44) / 2 - 8
             )
         }
         #if DEBUG
@@ -240,9 +244,9 @@ struct BgAnimatorScreen: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(Color.black.opacity(0.72), in: Capsule())
-                    .padding(.top, currentBackgroundSpan != nil && navMode == .frames ? 58 : 8)
+                    .padding(.top, backgroundChips.isEmpty ? 8 : 58)
                     .frame(maxWidth: .infinity)
-                    .padding(.leading, MainPanel.width + BackgroundStrip.width(pictureMode: isPictureStrip))
+                    .padding(.leading, MainPanel.width + sidebarWidth)
                     .padding(.trailing, SeekFramesBar.barWidth)
                     .paddingLeadingIsland()
                     .paddingTrailingIsland()
@@ -351,11 +355,17 @@ struct BgAnimatorScreen: View {
         .fullScreenCover(isPresented: $showingPreview) {
             FullscreenPreviewScreen(source: scene, assets: assets, backgrounds: backgrounds)
         }
-        .sheet(isPresented: $showingTweenRange) {
+        .sheet(isPresented: $showingTweenRange, onDismiss: {
+            tweenTarget = pendingTween
+            pendingTween = nil
+        }) {
+            let name = scene.frames[scene.currentIndex].bgName ?? SolidBackgrounds.reset
             RangePicker(
-                title: "Smooth background movement",
+                title: "Background tween",
                 frameCount: scene.frames.count,
-                initialRange: tweenDraftRange,
+                initialRange: initialTweenRange(name),
+                showsChannelPicker: true,
+                channelDefault: { replacesBackground(in: $0, with: name) ? .color : .both },
                 preview: { index in
                     AnyView(
                         RangeFramePreview(
@@ -367,25 +377,40 @@ struct BgAnimatorScreen: View {
                     )
                 },
                 tickColorForFrame: rangeBarTickColor,
-                canApply: canApplyTween(range:),
-                onApply: { next in
+                warningWithChannel: tweenWarning,
+                onApplyWithChannel: { bounds, channel in
+                    pendingTween = TweenTarget(bounds: bounds, channel: channel, bgName: name)
                     showingTweenRange = false
-                    tweenApplyRange = next
-                    showingTweenEasing = true
                 }
             )
-            .id("\(tweenDraftRange.lowerBound):\(tweenDraftRange.upperBound):\(scene.frames.count)")
         }
-        .sheet(isPresented: $showingTweenEasing) {
-            let span = tweenEasingInitial
+        .sheet(item: $tweenTarget, onDismiss: {
+            confirmReplacement = replacement != nil
+        }) { target in
+            let span = tweenEasingInitial(target)
             EasingChoiceSheet(
                 initialType: span.type,
                 initialStrength: span.strength,
                 initialFrequency: span.frequency,
                 showsCartwheel: false,
-                channel: .motion,
-                onApply: applyTweenEasing
-            )
+                channel: target.channel
+            ) { easing, strength, frequency in
+                let choice = TweenChoice(target: target, easing: easing, strength: strength, frequency: frequency)
+                if target.channel.includesMotion && replacesBackground(in: target.bounds, with: target.bgName) {
+                    replacement = choice
+                } else {
+                    commitTween(choice)
+                }
+            }
+        }
+        .alert("Replace backgrounds?", isPresented: $confirmReplacement, presenting: replacement) { choice in
+            Button("Cancel", role: .cancel) { replacement = nil }
+            Button("Replace", role: .destructive) {
+                replacement = nil
+                commitTween(choice)
+            }
+        } message: { _ in
+            Text("Motion will replace different backgrounds in this range with the current background. Choose Color to keep them.")
         }
         .sheet(isPresented: $showingColorPicker) {
             FlexColorPickerSheet(initial: pickerInitialColor) { color in
@@ -636,7 +661,7 @@ struct BgAnimatorScreen: View {
                 return
             }
             backgrounds.install(name: saved.bgName, image: image, archive: saved.archive)
-            commitTimeline()
+            guard commitTimeline() else { return }
             scene.backgroundTweens.retargetSpans(from: retargetName, to: saved.bgName)
             for index in scene.frames.indices where scene.frames[index].bgName == retargetName {
                 scene.frames[index].bgName = saved.bgName
@@ -697,11 +722,13 @@ struct BgAnimatorScreen: View {
         showToast(ItemLoadError.text(error))
     }
 
-    private func commitTimeline() {
+    private func commitTimeline() -> Bool {
         do {
             try undo.commitTimeline(from: scene)
+            return true
         } catch {
             bail(error)
+            return false
         }
     }
 
@@ -710,7 +737,7 @@ struct BgAnimatorScreen: View {
         if bgHold.undoArmed {
             return
         }
-        commitTimeline()
+        guard commitTimeline() else { return }
         bgHold.undoArmed = true
     }
 
@@ -757,6 +784,7 @@ struct BgAnimatorScreen: View {
                 bgName: frame?.bgName,
                 backgroundRevision: backgroundRevision,
                 bgMove: frame?.bgMove ?? .identity,
+                backgroundEffect: frame?.backgroundEffect ?? .none,
                 cameraMove: frame?.cameraMove ?? .identity,
                 sceneWidth: scene.width,
                 sceneHeight: scene.height,
@@ -765,13 +793,90 @@ struct BgAnimatorScreen: View {
                 showSkeleton: false,
                 onPrepareUndo: prepareBgUndo,
                 onLockedEdit: { showToast("Locked") },
-                onBackgroundChange: applyBgMove,
+                onBackgroundChange: { move in
+                    if bgHold.undoArmed { applyBgMove(move) }
+                },
                 canMutateBackground: canMutateBackground,
                 onBackgroundTouchCount: noteBgFingers,
                 onTrailingChromeOverlapChange: { trailingChromeOverlapped = $0 }
             )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SkeletonCanvas.pane)
+        .overlay(alignment: .bottom) {
+            if showingEffects, currentEffect.kind != .none {
+                CameraEffectPowerBar(
+                    effect: currentEffect,
+                    locked: colorLocked,
+                    onPowerDragBegan: beginPowerDrag,
+                    onPowerChanged: updatePower,
+                    onPowerEnded: finishPowerDrag
+                )
+                .padding(.leading, CameraEffectPanel.width + 12)
+                .padding(.trailing, SeekFramesBar.barWidth + 12)
+                .padding(.bottom, 10)
+                .paddingBottomSafeArea()
+                .onDisappear(perform: finishPowerDrag)
+            }
+        }
+    }
+
+    private var editRange: ClosedRange<Int> {
+        navMode == .range ? range : scene.currentIndex...scene.currentIndex
+    }
+
+    private var currentEffect: CameraEffect {
+        scene.frames[scene.currentIndex].backgroundEffect
+    }
+
+    private var colorLocked: Bool {
+        editRange.contains { scene.isBackgroundColorLocked(frameIndex: $0) }
+    }
+
+    private func selectEffect(_ kind: CameraEffect.Kind, _ slot: Int) {
+        guard !colorLocked else { return }
+        let effect: CameraEffect = kind == .none ? .none : CameraEffect(
+            kind: kind, colorIndex: slot, power: currentEffect.isZero ? 0.5 : currentEffect.power
+        )
+        let bounds = editRange
+        guard bounds.contains(where: { scene.frames[$0].backgroundEffect != effect }) else { return }
+        singleFramePrompt = nil
+        guard commitTimeline() else { return }
+        for index in bounds { scene.frames[index].backgroundEffect = effect }
+        finishEffectEdit(bounds)
+    }
+
+    private func pickEffectColor(_ kind: CameraEffect.Kind, _ rgb: Int) {
+        guard !colorLocked else { return }
+        let isNew = !kind.palette.contains(rgb & 0xFFFFFF)
+        let slot = AppSettings.pushPaletteColor(rgb, for: kind)
+        if isNew { showToast("Color added to palette") }
+        selectEffect(kind, slot)
+    }
+
+    private func beginPowerDrag() {
+        guard !colorLocked else { return }
+        singleFramePrompt = nil
+        guard commitTimeline() else { return }
+        powerRange = editRange
+    }
+
+    private func updatePower(_ power: Float) {
+        guard let bounds = powerRange, bounds == editRange, !colorLocked else { return }
+        var effect = currentEffect
+        effect.power = power < 0.05 ? 0 : min(power, 1)
+        for index in bounds { scene.frames[index].backgroundEffect = effect }
+    }
+
+    private func finishPowerDrag() {
+        guard let bounds = powerRange else { return }
+        powerRange = nil
+        finishEffectEdit(bounds)
+    }
+
+    private func finishEffectEdit(_ bounds: ClosedRange<Int>) {
+        if !scene.retweenBackgroundColorEndpoints(frames: Array(bounds)) {
+            showToast("Color tween removed: start and end frames have different color effects")
+        }
     }
 
     private var canMutateBackground: Bool {
@@ -783,23 +888,58 @@ struct BgAnimatorScreen: View {
         }
     }
 
-    private var currentBackgroundSpan: BackgroundAutoTweenRange? {
-        scene.backgroundTweens.findContaining(frameIndex: scene.currentIndex)
+    private var backgroundChips: [TweenChip] {
+        guard navMode == .frames else { return [] }
+        let move = scene.backgroundTweens.findContaining(frameIndex: scene.currentIndex)
+        let color = scene.backgroundColorTweens.findContaining(frameIndex: scene.currentIndex)
+        var chips: [TweenChip] = []
+        if let move {
+            let combined = color?.fromFrame == move.fromFrame && color?.toFrame == move.toFrame
+                && color?.easingType == move.easingType && color?.easingStrength == move.easingStrength
+                && color?.shakeFrequency == move.shakeFrequency
+            let target = TweenTarget(bounds: move.fromFrame...move.toFrame,
+                                     channel: combined ? .both : .motion, bgName: move.bgName)
+            chips.append(backgroundChip(target, easing: move.easingType))
+            if combined { return chips }
+        }
+        if let color {
+            let target = TweenTarget(bounds: color.fromFrame...color.toFrame, channel: .color,
+                                     bgName: scene.frames[scene.currentIndex].bgName ?? SolidBackgrounds.reset)
+            chips.append(backgroundChip(target, easing: color.easingType))
+        }
+        return chips
+    }
+
+    private func backgroundChip(_ target: TweenTarget, easing: TweenEasing) -> TweenChip {
+        TweenChip(
+            title: "\(target.channel.displayName) · \(easing.displayName)",
+            color: easing.chipColor,
+            edit: { tweenTarget = target },
+            delete: {
+                let from = target.bounds.lowerBound, to = target.bounds.upperBound
+                guard commitTimeline() else { return }
+                if target.channel.includesMotion {
+                    _ = scene.backgroundTweens.removeExact(from: from, to: to)
+                }
+                if target.channel.includesColor {
+                    _ = scene.backgroundColorTweens.removeExact(from: from, to: to, channel: .color)
+                }
+                showToast("Tweening removed")
+            }
+        )
     }
 
     private func tweenStickStyle(_ index: Int) -> (color: Color?, scale: CGFloat) {
-        guard let span = scene.backgroundTweens.findContaining(frameIndex: index) else {
-            return (nil, 1)
+        let move = scene.backgroundTweens.findContaining(frameIndex: index)
+        let color = scene.backgroundColorTweens.findContaining(frameIndex: index)
+        if let color, !color.containsInterior(index) {
+            return (color.easingType.chipColor, 1.5)
         }
-        let scale: CGFloat
-        if index == span.fromFrame || index == span.toFrame {
-            scale = 1.5
-        } else if span.containsInterior(index) {
-            scale = 1 / 1.5
-        } else {
-            scale = 1
+        if let move {
+            return (move.easingType.chipColor, move.containsInterior(index) ? 1 / 1.5 : 1.5)
         }
-        return (span.easingType.chipColor, scale)
+        if let color { return (color.easingType.chipColor, 1 / 1.5) }
+        return (nil, 1)
     }
 
     /// Android `BgAnimatorActivity2.setupRangeBar` `IBgStyle.color(String)`:
@@ -839,9 +979,7 @@ struct BgAnimatorScreen: View {
     /// Android `BgAnimatorActivity2.setupRangeBar` `IBgStyle.color(int)`:
     /// tween span color if inside a background tween, else the frame's background color.
     private func rangeBarTickColor(_ frameIndex: Int) -> Color {
-        if let span = scene.backgroundTweens.findContaining(frameIndex: frameIndex) {
-            return span.easingType.chipColor
-        }
+        if let color = tweenStickStyle(frameIndex).color { return color }
         guard frameIndex >= 0, frameIndex < scene.frames.count else {
             return VerticalRangeBar.tickColor
         }
@@ -857,11 +995,6 @@ struct BgAnimatorScreen: View {
             return UIColor.white
         }
         return UIColor(red: rgba.r, green: rgba.g, blue: rgba.b, alpha: rgba.a)
-    }
-
-    /// Picture backgrounds use the large swatches. An all-solid strip stays at the color size.
-    private var pictureStrip: Bool {
-        !stripNames.allSatisfy { $0.hasPrefix("#") }
     }
 
     /// Android `BgAdapter.reset`: once any non-solid background is in play, the strip lists the
@@ -1007,13 +1140,6 @@ struct BgAnimatorScreen: View {
             assertionFailure("BgAnimatorScreen range \(span) out of \(scene.frames.count)")
             return
         }
-        commitTimeline()
-        var hadTweenToDelete = false
-        for index in span {
-            if scene.removeBackgroundTweenContaining(frameIndex: index) != nil {
-                hadTweenToDelete = true
-            }
-        }
         let move: PictureMove
         if bgName.hasPrefix("#") {
             rememberColor(bgName)
@@ -1030,6 +1156,8 @@ struct BgAnimatorScreen: View {
                 sceneHeight: scene.height
             )
         }
+        guard commitTimeline() else { return }
+        let hadTweenToDelete = removeMotionSpans(in: span)
         if !tempBackgrounds.contains(bgName) {
             tempBackgrounds.append(bgName)
         }
@@ -1064,119 +1192,127 @@ struct BgAnimatorScreen: View {
         scene.retweenBackgroundEndpoints(frames: Array(span))
     }
 
-    private func resetBackground() {
-        switch navMode {
-        case .frames:
-            if scene.backgroundTweens.findContaining(frameIndex: scene.currentIndex) != nil {
-                deleteCurrentTween()
-                return
-            }
-            applyBackground(SolidBackgrounds.reset)
-        case .range:
-            var deleted = false
-            for index in range {
-                if scene.backgroundTweens.findContaining(frameIndex: index) != nil {
-                    deleted = true
-                    break
-                }
-            }
-            if deleted {
-                commitTimeline()
-                for index in range {
-                    _ = scene.removeBackgroundTweenContaining(frameIndex: index)
-                }
-                showToast("Tweening removed")
-                return
-            }
-            applyBackground(SolidBackgrounds.reset)
+    private func removeMotionSpans(in bounds: ClosedRange<Int>) -> Bool {
+        let spans = scene.backgroundTweens.ranges.filter { bounds.overlaps($0.fromFrame...$0.toFrame) }
+        for span in spans {
+            _ = scene.backgroundTweens.removeExact(from: span.fromFrame, to: span.toFrame)
         }
+        return !spans.isEmpty
+    }
+
+    private func resetBackground() {
+        singleFramePrompt = nil
+        let bounds = editRange
+        if showingEffects {
+            let spans = scene.backgroundColorTweens.ranges.filter { bounds.overlaps($0.fromFrame...$0.toFrame) }
+            if spans.isEmpty {
+                selectEffect(.none, 0)
+                return
+            }
+            guard commitTimeline() else { return }
+            for span in spans {
+                _ = scene.backgroundColorTweens.removeExact(from: span.fromFrame, to: span.toFrame, channel: .color)
+            }
+            showToast("Tweening removed")
+            return
+        }
+        guard canMutateBackground else {
+            showToast("Locked")
+            return
+        }
+        let removesTween = navMode == .range && scene.backgroundTweens.ranges.contains {
+            bounds.overlaps($0.fromFrame...$0.toFrame)
+        }
+        guard removesTween || bounds.contains(where: { !scene.frames[$0].bgMove.isZero }) else { return }
+        guard commitTimeline() else { return }
+        if removesTween, removeMotionSpans(in: bounds) { showToast("Tweening removed") }
+        applyBgMove(.identity)
     }
 
     private func openTweenRange() {
         if scene.frames.count < 2 {
             return
         }
-        tweenApplyBgName = scene.currentFrameOrNil?.bgName ?? SolidBackgrounds.reset
-        tweenDraftRange = resolveTweenInitialRange()
+        singleFramePrompt = nil
         showingTweenRange = true
     }
 
-    private func resolveTweenInitialRange() -> ClosedRange<Int> {
-        if navMode == .range, range.upperBound - range.lowerBound >= 2 {
-            return range
-        }
-        if let existing = scene.backgroundTweens.findContaining(frameIndex: scene.currentIndex) {
-            return existing.fromFrame...existing.toFrame
-        }
-        return RangePicker.suggestedTweenRange(current: scene.currentIndex, frameCount: scene.frames.count)
+    private func sameBackground(at index: Int, as name: String) -> Bool {
+        let other = scene.frames[index].bgName ?? SolidBackgrounds.reset
+        return name.hasPrefix("#") ? name.caseInsensitiveCompare(other) == .orderedSame : name == other
     }
 
-    private func canApplyTween(range: ClosedRange<Int>) -> Bool {
-        if range.upperBound - range.lowerBound < 2 {
-            return false
-        }
-        if let intersecting = scene.backgroundTweens.findIntersecting(
-            from: range.lowerBound,
-            to: range.upperBound
-        ), intersecting.fromFrame != range.lowerBound || intersecting.toFrame != range.upperBound {
-            return false
-        }
-        return true
+    private func initialTweenRange(_ name: String) -> ClosedRange<Int> {
+        if navMode == .range { return range }
+        var end = scene.currentIndex
+        while end + 1 < scene.frames.count, sameBackground(at: end + 1, as: name) { end += 1 }
+        return scene.currentIndex...end
     }
 
-    private var tweenEasingInitial: (type: TweenEasing, strength: Float, frequency: Float) {
-        let range = tweenApplyRange ?? tweenDraftRange
-        if let span = scene.backgroundTweens.findExact(from: range.lowerBound, to: range.upperBound) {
+    private func replacesBackground(in bounds: ClosedRange<Int>, with name: String) -> Bool {
+        bounds.contains { !sameBackground(at: $0, as: name) }
+    }
+
+    private func tweenWarning(_ bounds: ClosedRange<Int>, _ channel: TweenChannel) -> String? {
+        let from = bounds.lowerBound, to = bounds.upperBound
+        guard bounds.count >= 3 else { return "Select at least three frames" }
+        if channel.includesColor {
+            guard scene.frames[from].backgroundEffect.canTween(with: scene.frames[to].backgroundEffect) else {
+                return "Can't tween: start and end frames have different color effects"
+            }
+            if let span = scene.backgroundColorTweens.findIntersecting(from: from, to: to, channel: .color),
+               span.fromFrame != from || span.toFrame != to {
+                return "This range overlaps another color tween"
+            }
+        }
+        if channel.includesMotion, let span = scene.backgroundTweens.findIntersecting(from: from, to: to),
+           span.fromFrame != from || span.toFrame != to {
+            return "This range overlaps another motion tween"
+        }
+        return nil
+    }
+
+    private func tweenEasingInitial(_ target: TweenTarget) -> (type: TweenEasing, strength: Float, frequency: Float) {
+        let from = target.bounds.lowerBound, to = target.bounds.upperBound
+        if target.channel.includesMotion, let span = scene.backgroundTweens.findExact(from: from, to: to) {
+            return (span.easingType, span.easingStrength, span.shakeFrequency)
+        }
+        if target.channel.includesColor, let span = scene.backgroundColorTweens.findExact(from: from, to: to, channel: .color) {
             return (span.easingType, span.easingStrength, span.shakeFrequency)
         }
         return (.NO, Easing.defaultStrength, UnitTweenStorage.defaultShakeFrequency)
     }
 
-    private func openTweenEasing(for span: BackgroundAutoTweenRange) {
-        tweenApplyRange = span.fromFrame...span.toFrame
-        tweenApplyBgName = span.bgName
-        showingTweenEasing = true
-    }
-
-    private func applyTweenEasing(type: TweenEasing, strength: Float, frequency: Float) {
-        let range = tweenApplyRange ?? tweenDraftRange
-        let from = range.lowerBound
-        let to = range.upperBound
-        if to - from < 2 {
-            assertionFailure("BgAnimatorScreen tween range \(from)..\(to) too short")
+    private func commitTween(_ choice: TweenChoice) {
+        let target = choice.target
+        if let warning = tweenWarning(target.bounds, target.channel) {
+            showToast(warning)
             return
         }
-        if !canApplyTween(range: from...to) {
-            return
+        let from = target.bounds.lowerBound, to = target.bounds.upperBound
+        var next = scene
+        if target.channel.includesColor {
+            next.backgroundColorTweens.register(
+                fromFrame: from, toFrame: to, easingType: choice.easing,
+                easingStrength: choice.strength, shakeFrequency: choice.frequency,
+                channel: .color, frameCount: next.frames.count
+            )
+            guard let span = next.backgroundColorTweens.findExact(from: from, to: to, channel: .color),
+                  next.retweenBackgroundColorSpan(span) else {
+                showToast("Cannot apply this background color tween")
+                return
+            }
         }
-        let bgName = tweenApplyBgName
-            ?? scene.backgroundTweens.findExact(from: from, to: to)?.bgName
-            ?? scene.currentFrameOrNil?.bgName
-            ?? SolidBackgrounds.reset
-        commitTimeline()
-        BackgroundInbetweener.propagate(
-            scene: &scene,
-            from: from,
-            to: to,
-            bgName: bgName,
-            easing: type,
-            strength: strength,
-            shakeFrequency: frequency
-        )
-        scene.currentIndex = to
+        if target.channel.includesMotion {
+            BackgroundInbetweener.propagate(
+                scene: &next, from: from, to: to, bgName: target.bgName,
+                easing: choice.easing, strength: choice.strength, shakeFrequency: choice.frequency
+            )
+        }
+        next.currentIndex = to
+        guard commitTimeline() else { return }
+        scene = next
         clampRange()
-        tweenApplyRange = nil
-        tweenApplyBgName = nil
-    }
-
-    private func deleteCurrentTween() {
-        if scene.backgroundTweens.findContaining(frameIndex: scene.currentIndex) == nil {
-            return
-        }
-        commitTimeline()
-        if scene.removeBackgroundTweenContaining(frameIndex: scene.currentIndex) != nil {
-            showToast("Tweening removed")
-        }
     }
 
     private func performUndo() {
@@ -1224,6 +1360,7 @@ struct BgAnimatorScreen: View {
                         showToast("Locked")
                     } else {
                         prepareBgUndo()
+                        guard bgHold.undoArmed else { return }
                         scene.frames[newIndex].bgMove = scene.frames[source].bgMove
                         scene.retweenBackgroundEndpoints(frames: [newIndex])
                     }

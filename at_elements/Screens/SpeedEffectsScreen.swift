@@ -172,6 +172,7 @@ struct SpeedEffectsScreen: View {
             backgrounds: backgrounds,
             bgName: frame?.bgName,
             bgMove: frame?.bgMove ?? .identity,
+            backgroundEffect: frame?.backgroundEffect ?? .none,
             cameraMove: frame?.cameraMove ?? .identity,
             cameraEffect: frame?.cameraEffect ?? .none,
             sceneWidth: movie.width,

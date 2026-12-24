@@ -91,12 +91,14 @@ final class SceneAutosaver {
         return frame.units.isEmpty
             && frame.bgName == "#ffffff"
             && frame.bgMove.isZero
+            && frame.backgroundEffect.kind == .none
             && frame.cameraMove.isZero
             && frame.cameraEffect.kind == .none
             && scene.unitAnimations.isEmpty
             && scene.unitTweens.isEmpty
             && scene.cameraTweens.isEmpty
             && scene.backgroundTweens.isEmpty
+            && scene.backgroundColorTweens.isEmpty
             && scene.audio.isEmpty
             && scene.speedModifier.isEmpty
     }

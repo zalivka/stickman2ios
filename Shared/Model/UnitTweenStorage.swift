@@ -61,8 +61,10 @@ enum TweenSpanReconciler {
         spans: [Span],
         at index: Int,
         oldFrameCount: Int,
-        owner: String
+        owner: String,
+        count: Int = 1
     ) -> (next: [Span], retween: [Span]) {
+        precondition(count > 0)
         if oldFrameCount < 1 {
             assertionFailure("\(owner) insert oldFrameCount \(oldFrameCount)")
             return (spans, [])
@@ -76,9 +78,9 @@ enum TweenSpanReconciler {
         for span in spans {
             let remapped: Span
             if index <= span.fromFrame {
-                remapped = span.remapped(from: span.fromFrame + 1, to: span.toFrame + 1)
+                remapped = span.remapped(from: span.fromFrame + count, to: span.toFrame + count)
             } else if index <= span.toFrame {
-                remapped = span.remapped(from: span.fromFrame, to: span.toFrame + 1)
+                remapped = span.remapped(from: span.fromFrame, to: span.toFrame + count)
                 retween.append(remapped)
             } else {
                 remapped = span

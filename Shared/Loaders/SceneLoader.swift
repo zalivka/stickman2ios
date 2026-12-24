@@ -71,7 +71,8 @@ enum SceneLoader {
         var scene = try SceneXML.parse(zipIndex.dataThrowing(named: "model.xml"))
         scene.unitAnimations = try loadAnimations(zipIndex: zipIndex, resource: resource)
         scene.unitTweens = try loadUnitTweens(zipIndex: zipIndex, scene: scene, resource: resource)
-        scene.cameraTweens = try loadCameraTweens(zipIndex: zipIndex, scene: scene, resource: resource)
+        scene.cameraTweens = try loadCameraTweens(zipIndex: zipIndex, scene: scene, owner: .camera)
+        scene.backgroundColorTweens = try loadCameraTweens(zipIndex: zipIndex, scene: scene, owner: .backgroundColor)
         scene.backgroundTweens = try loadBackgroundTweens(zipIndex: zipIndex, scene: scene, resource: resource)
         scene.audio = try SceneAudioArchive.load(
             zip: zip,
@@ -168,13 +169,13 @@ enum SceneLoader {
     private static func loadCameraTweens(
         zipIndex: ZipStore.Index,
         scene: StickmanScene,
-        resource _: String
+        owner: CameraTweenStorage.Owner
     ) throws -> CameraTweenStorage {
-        if !zipIndex.contains(CameraTweenStorage.archiveName) {
-            return CameraTweenStorage()
+        var storage = CameraTweenStorage(owner: owner)
+        let name = storage.archiveName
+        if zipIndex.contains(name) {
+            try storage.importArchive(zipIndex.dataThrowing(named: name), scene: scene)
         }
-        var storage = CameraTweenStorage()
-        try storage.importArchive(zipIndex.dataThrowing(named: CameraTweenStorage.archiveName), scene: scene)
         return storage
     }
 
@@ -390,6 +391,9 @@ enum SceneXML {
         var xml = "<frame"
         xml += XMLWrite.attr("id", "\(frame.id)")
         xml += XMLWrite.attr("bg", frame.bgMove.serialize())
+        if !frame.backgroundEffect.isZero {
+            xml += XMLWrite.attr("bg_fx", frame.backgroundEffect.serialize())
+        }
         xml += XMLWrite.attr("camera", frame.cameraMove.serialize())
         if !frame.cameraEffect.isZero {
             xml += XMLWrite.attr("camera_fx", frame.cameraEffect.serialize())
@@ -499,6 +503,7 @@ enum SceneXML {
         private var frameId: Int?
         private var frameBgName: String?
         private var frameBgMove: PictureMove = .identity
+        private var frameBackgroundEffect: CameraEffect = .none
         private var frameCameraMove: PictureMove = .identity
         private var frameCameraEffect: CameraEffect = .none
         private var frameUnits: [StickmanUnit] = []
@@ -748,11 +753,8 @@ enum SceneXML {
             } else {
                 frameCameraMove = .identity
             }
-            if let cameraFxText = attributes["camera_fx"], !cameraFxText.isEmpty {
-                frameCameraEffect = try CameraEffect.parse(cameraFxText)
-            } else {
-                frameCameraEffect = .none
-            }
+            frameBackgroundEffect = try CameraEffect.parse(attributes["bg_fx"] ?? "")
+            frameCameraEffect = try CameraEffect.parse(attributes["camera_fx"] ?? "")
             frameUnits.removeAll(keepingCapacity: true)
         }
 
@@ -1088,7 +1090,8 @@ enum SceneXML {
                 bgName: bgName,
                 bgMove: frameBgMove,
                 cameraMove: frameCameraMove,
-                cameraEffect: frameCameraEffect
+                cameraEffect: frameCameraEffect,
+                backgroundEffect: frameBackgroundEffect
             )
             try frame.slaves.populate(units: frame.units)
             frames.append(frame)
@@ -1097,6 +1100,7 @@ enum SceneXML {
             frameBgMove = .identity
             frameCameraMove = .identity
             frameCameraEffect = .none
+            frameBackgroundEffect = .none
             frameUnits.removeAll(keepingCapacity: true)
         }
 

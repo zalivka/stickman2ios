@@ -10,6 +10,7 @@ struct RangePicker: View {
     let initialRange: ClosedRange<Int>
     var showsChannelPicker: Bool = false
     var initialChannel: TweenChannel = .both
+    var channelDefault: ((ClosedRange<Int>) -> TweenChannel)?
     var preview: ((Int) -> AnyView)?
     var tickColorForFrame: ((Int) -> Color)? = nil
     var canApply: ((ClosedRange<Int>) -> Bool)? = nil
@@ -21,7 +22,10 @@ struct RangePicker: View {
     var onApplyWithChannel: ((ClosedRange<Int>, TweenChannel) -> Void)? = nil
 
     @State private var draft: ClosedRange<Int>
-    @State private var selectedChannel: TweenChannel
+    @State private var explicitChannel: TweenChannel?
+    private var selectedChannel: TweenChannel {
+        explicitChannel ?? channelDefault?(draft) ?? initialChannel
+    }
     @State private var currentIndex: Int
     @State private var shownStart: Int
     @State private var shownEnd: Int
@@ -36,6 +40,7 @@ struct RangePicker: View {
         initialRange: ClosedRange<Int>,
         showsChannelPicker: Bool = false,
         initialChannel: TweenChannel = .both,
+        channelDefault: ((ClosedRange<Int>) -> TweenChannel)? = nil,
         preview: ((Int) -> AnyView)? = nil,
         tickColorForFrame: ((Int) -> Color)? = nil,
         canApply: ((ClosedRange<Int>) -> Bool)? = nil,
@@ -57,6 +62,7 @@ struct RangePicker: View {
         self.initialRange = initialRange
         self.showsChannelPicker = showsChannelPicker
         self.initialChannel = initialChannel
+        self.channelDefault = channelDefault
         self.preview = preview
         self.tickColorForFrame = tickColorForFrame
         self.canApply = canApply
@@ -67,7 +73,6 @@ struct RangePicker: View {
         self.onApply = onApply
         self.onApplyWithChannel = onApplyWithChannel
         _draft = State(initialValue: initialRange)
-        _selectedChannel = State(initialValue: initialChannel)
         _currentIndex = State(initialValue: initialRange.lowerBound)
         _shownStart = State(initialValue: initialRange.lowerBound)
         _shownEnd = State(initialValue: initialRange.upperBound)
@@ -146,7 +151,7 @@ struct RangePicker: View {
 
     private func applyInitialRange() {
         draft = initialRange
-        selectedChannel = initialChannel
+        explicitChannel = nil
         currentIndex = initialRange.lowerBound
         shownStart = initialRange.lowerBound
         shownEnd = initialRange.upperBound
@@ -179,7 +184,7 @@ struct RangePicker: View {
             ForEach(TweenChannel.allCases, id: \.self) { channel in
                 let isSelected = selectedChannel == channel
                 Button {
-                    selectedChannel = channel
+                    explicitChannel = channel
                 } label: {
                     Text(channel.displayName)
                         .font(.system(size: 13, weight: .semibold))
@@ -352,6 +357,7 @@ struct RangeFramePreview: View {
             backgrounds: backgrounds,
             bgName: frame.bgName,
             bgMove: frame.bgMove,
+            backgroundEffect: frame.backgroundEffect,
             cameraMove: frame.cameraMove,
             cameraEffect: frame.cameraEffect,
             sceneWidth: scene.width,

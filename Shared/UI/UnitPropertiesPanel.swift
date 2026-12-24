@@ -1,6 +1,57 @@
 import SwiftUI
 import UIKit
 
+struct TweenChip {
+    let title: String
+    let color: Color
+    let edit: () -> Void
+    let delete: () -> Void
+}
+
+struct TweenChipRow: View {
+    let chips: [TweenChip]
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row(compact: false)
+            row(compact: true)
+            ScrollView(.horizontal, showsIndicators: false) {
+                row(compact: true)
+            }
+        }
+        .frame(height: 40)
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+    }
+
+    private func row(compact: Bool) -> some View {
+        HStack(spacing: compact ? 4 : 8) {
+            ForEach(chips.indices, id: \.self) { index in
+                let chip = chips[index]
+                HStack(spacing: 0) {
+                    Button(action: chip.edit) {
+                        Text(chip.title)
+                            .font(.system(size: compact ? 13 : 16, weight: .bold))
+                            .lineLimit(1)
+                            .padding(.horizontal, compact ? 6 : 16)
+                            .frame(height: 40)
+                            .background(chip.color)
+                    }
+                    Button(action: chip.delete) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 14, weight: .bold))
+                            .frame(width: 40, height: 40)
+                            .background(Color(white: 0.1))
+                    }
+                    .accessibilityLabel("Delete tween: \(chip.title)")
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
 /// Android UNIT panel — actions for the active scene unit.
 struct UnitPropertiesPanel: View {
     static let width: CGFloat = 86

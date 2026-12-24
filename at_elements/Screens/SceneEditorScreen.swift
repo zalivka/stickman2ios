@@ -215,6 +215,7 @@ struct SceneEditorScreen: View {
                     backgrounds: backgrounds,
                     bgName: frame.bgName,
                     bgMove: frame.bgMove,
+                    backgroundEffect: frame.backgroundEffect,
                     cameraMove: frame.cameraMove,
                     sceneWidth: scene.width,
                     sceneHeight: scene.height,
@@ -1602,23 +1603,8 @@ struct SceneEditorScreen: View {
     }
 
     private func addFrame() {
-        let currentIndex = scene.currentIndex
-        let animations = scene.unitAnimations
-        let tweens = scene.unitTweens
-        let cameraTweens = scene.cameraTweens
-        let backgroundTweens = scene.backgroundTweens
-        let audio = scene.audio.clips
         do {
-            try scene.addFrame()
-            undo.commitFramesInserted(
-                ids: [try scene.currentFrame().id],
-                currentIndex: currentIndex,
-                animations: animations,
-                tweens: tweens,
-                cameraTweens: cameraTweens,
-                backgroundTweens: backgroundTweens,
-                audio: audio
-            )
+            try undo.editTimeline(in: &scene) { try $0.addFrame() }
         } catch {
             bail(error)
             return
@@ -1632,26 +1618,8 @@ struct SceneEditorScreen: View {
         if !scene.canDeleteFrames(at: indices) {
             return
         }
-        let at = indices.min()!
-        let currentIndex = scene.currentIndex
-        let animations = scene.unitAnimations
-        let tweens = scene.unitTweens
-        let cameraTweens = scene.cameraTweens
-        let backgroundTweens = scene.backgroundTweens
-        let audio = scene.audio.clips
         do {
-            let deleted = try indices.map { try scene.frames[$0].clone() }
-            try scene.removeFrames(at: indices)
-            undo.commitFramesDeleted(
-                frames: deleted,
-                at: at,
-                currentIndex: currentIndex,
-                animations: animations,
-                tweens: tweens,
-                cameraTweens: cameraTweens,
-                backgroundTweens: backgroundTweens,
-                audio: audio
-            )
+            try undo.editTimeline(in: &scene) { try $0.removeFrames(at: indices) }
         } catch {
             bail(error)
             return
@@ -1679,24 +1647,10 @@ struct SceneEditorScreen: View {
             showToast("Can't paste inside a tween span")
             return
         }
-        let currentIndex = scene.currentIndex
-        let animations = scene.unitAnimations
-        let tweens = scene.unitTweens
-        let cameraTweens = scene.cameraTweens
-        let backgroundTweens = scene.backgroundTweens
-        let audio = scene.audio.clips
         do {
-            let inserted = try clipboard.pasteFrames(into: &scene, assets: assets, backgrounds: backgrounds)
-            let ids = inserted.map { scene.frames[$0].id }
-            undo.commitFramesInserted(
-                ids: ids,
-                currentIndex: currentIndex,
-                animations: animations,
-                tweens: tweens,
-                cameraTweens: cameraTweens,
-                backgroundTweens: backgroundTweens,
-                audio: audio
-            )
+            try undo.editTimeline(in: &scene) { timeline in
+                _ = try clipboard.pasteFrames(into: &timeline, assets: assets, backgrounds: backgrounds)
+            }
         } catch {
             bail(error)
             return

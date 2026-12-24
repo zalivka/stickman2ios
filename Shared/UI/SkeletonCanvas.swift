@@ -190,6 +190,7 @@ struct SkeletonCanvas: View {
     /// Bumped when a picture's pixels are replaced in place, so the canvas redraws them.
     var backgroundRevision: Int = 0
     var bgMove: PictureMove = .identity
+    var backgroundEffect: CameraEffect = .none
     var cameraMove: PictureMove = .identity
     var cameraEffect: CameraEffect = .none
     var sceneWidth: CGFloat
@@ -1159,24 +1160,11 @@ struct SkeletonCanvas: View {
     }
 
     private func drawScene(context: inout GraphicsContext, layout: SkeletonLayout) {
-        let rect = sceneScreenRect(layout: layout)
-        if let name = bgName, name.hasPrefix("usermade:") {
-            let origin = layout.screenPoint(x: 0, y: 0)
-            context.drawLayer { layer in
-                layer.translateBy(x: origin.x, y: origin.y)
-                layer.scaleBy(x: layout.scale, y: layout.scale)
-                drawSceneContent(context: &layer)
-            }
-            return
-        }
-        if let name = bgName, let rgba = HexRGB.parse(name) {
-            context.fill(
-                Path(rect),
-                with: .color(Color(red: rgba.r, green: rgba.g, blue: rgba.b, opacity: rgba.a))
-            )
-            return
-        }
-        context.fill(Path(rect), with: .color(sceneFill))
+        let origin = layout.screenPoint(x: 0, y: 0)
+        var background = context
+        background.translateBy(x: origin.x, y: origin.y)
+        background.scaleBy(x: layout.scale, y: layout.scale)
+        drawSceneContent(context: background)
     }
 
     private func drawAppliedCamera(
@@ -1195,9 +1183,7 @@ struct SkeletonCanvas: View {
             }
             layer.drawLayer { camLayer in
                 camLayer.concatenate(cameraMove.canvasTransform(layout: layout))
-                camLayer.drawLayer { bg in
-                    drawSceneContent(context: &bg)
-                }
+                drawSceneContent(context: camLayer)
                 for drawn in unitsToDraw {
                     drawUnitContent(drawn, context: &camLayer, layout: .sceneSpace, ignoreSample: ignoreSample)
                 }
@@ -1228,8 +1214,12 @@ struct SkeletonCanvas: View {
         )
     }
 
-    private func drawSceneContent(context: inout GraphicsContext) {
+    private func drawSceneContent(context: GraphicsContext) {
         let rect = CGRect(x: 0, y: 0, width: sceneWidth, height: sceneHeight)
+        var background = context
+        if let matrix = backgroundEffect.unitSwiftUIColorMatrix {
+            background.addFilter(.colorMatrix(matrix))
+        }
         if let name = bgName, name.hasPrefix("usermade:") {
             let _ = backgroundRevision
             guard let backgrounds else {
@@ -1243,11 +1233,11 @@ struct SkeletonCanvas: View {
                 return
             }
             let sampleScale = backgrounds.sampleScale(for: name)
-            context.concatenate(bgMove.toTransform())
+            background.concatenate(bgMove.toTransform())
             if sampleScale != 1 {
-                context.scaleBy(x: sampleScale, y: sampleScale)
+                background.scaleBy(x: sampleScale, y: sampleScale)
             }
-            context.draw(
+            background.draw(
                 Image(decorative: image, scale: 1),
                 at: .zero,
                 anchor: .topLeading
@@ -1255,7 +1245,7 @@ struct SkeletonCanvas: View {
             return
         }
         if let name = bgName, let rgba = HexRGB.parse(name) {
-            context.fill(
+            background.fill(
                 Path(rect),
                 with: .color(Color(red: rgba.r, green: rgba.g, blue: rgba.b, opacity: rgba.a))
             )
