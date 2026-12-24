@@ -128,6 +128,12 @@ enum UnitInbetweener {
         guard from >= 0, to < scene.frames.count, from < to else {
             return "Items are different"
         }
+        // Both may match one track exactly while partially overlapping the other.
+        for span in scene.unitTweens.ranges where span.unitName == rootName
+            && span.channel.conflicts(with: channel) && span.intersects(from: from, to: to)
+            && (span.fromFrame != from || span.toFrame != to) {
+            return "This range overlaps another tween (\(span.channel.displayName))"
+        }
         guard let startRoot = scene.frames[from].units.first(where: { $0.name == rootName }),
               !SlavesRegistry.isEnslaved(startRoot),
               scene.frames[to].units.contains(where: { $0.name == rootName })

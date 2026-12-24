@@ -1617,31 +1617,17 @@ struct StickmanScene {
         }
     }
 
-    mutating func removeUnitTweenContaining(unitName: String, frameIndex: Int) throws -> AutoTweenRange? {
-        guard let range = unitTweens.removeContaining(unitName: unitName, frameIndex: frameIndex) else {
-            return nil
-        }
-        if let unit = frames[safe: range.fromFrame]?.units.first(where: { $0.name == unitName }) {
-            let root = SlavesRegistry.rootMaster(of: unit, in: frames[range.fromFrame].units)
-            for connected in try SlavesRegistry.allConnected(of: root, in: frames[range.fromFrame].units)
-            where connected.name != unitName {
-                unitTweens.removeExact(unitName: connected.name, from: range.fromFrame, to: range.toFrame, channel: range.channel)
-            }
-        }
-        return range
-    }
-
     mutating func breakTweensTouching(unitName: String, frameIndex: Int) throws {
-        while unitTweens.isOwned(unitName: unitName, frameIndex: frameIndex) {
-            _ = try removeUnitTweenContaining(unitName: unitName, frameIndex: frameIndex)
+        while let span = unitTweens.findContaining(unitName: unitName, frameIndex: frameIndex) {
+            try removeUnitTween(span)
         }
         guard let unit = frames[safe: frameIndex]?.units.first(where: { $0.name == unitName }) else {
             return
         }
         let root = SlavesRegistry.rootMaster(of: unit, in: frames[frameIndex].units)
         if root.name != unitName {
-            while unitTweens.isOwned(unitName: root.name, frameIndex: frameIndex) {
-                _ = try removeUnitTweenContaining(unitName: root.name, frameIndex: frameIndex)
+            while let span = unitTweens.findContaining(unitName: root.name, frameIndex: frameIndex) {
+                try removeUnitTween(span)
             }
         }
     }
@@ -1711,7 +1697,7 @@ struct StickmanScene {
             from: span.fromFrame,
             to: span.toFrame
         ) {
-            try dropSpanAndSlaves(span)
+            try removeUnitTween(span)
             return true
         }
         if span.channel.includesColor && !UnitInbetweener.endpointEffectsCompatible(
@@ -1720,7 +1706,7 @@ struct StickmanScene {
             from: span.fromFrame,
             to: span.toFrame
         ) {
-            try dropSpanAndSlaves(span)
+            try removeUnitTween(span)
             return true
         }
         if try !UnitInbetweener.propagate(
@@ -1733,12 +1719,12 @@ struct StickmanScene {
             shakeFrequency: span.shakeFrequency,
             channel: span.channel
         ) {
-            try dropSpanAndSlaves(span)
+            try removeUnitTween(span)
         }
         return false
     }
 
-    private mutating func dropSpanAndSlaves(_ span: AutoTweenRange) throws {
+    mutating func removeUnitTween(_ span: AutoTweenRange) throws {
         unitTweens.removeExact(unitName: span.unitName, from: span.fromFrame, to: span.toFrame, channel: span.channel)
         guard let endpoint = frames[safe: span.fromFrame],
               let unit = endpoint.units.first(where: { $0.name == span.unitName })

@@ -87,7 +87,7 @@ struct UnitPropertiesPanel: View {
     var onMore: () -> Void
     var onOpacityDragBegan: () -> Void
     var onOpacityPreview: (CGFloat) -> Void
-    /// Returns false when an AUTO interior blocks the write. The live preview stays.
+    /// Returns false when an AUTO color interior blocks the write.
     var onOpacityCommit: (CGFloat) -> Bool
     @Binding var showingEffects: Bool
     var onSelectEffectKind: (CameraEffect.Kind) -> Void = { _ in }
@@ -316,6 +316,8 @@ struct UnitPropertiesPanel: View {
                     opacityTracking = false
                 }
             )
+            .allowsHitTesting(!colorLocked)
+            .opacity(colorLocked ? 0.4 : 1)
             .padding(.horizontal, 8)
             .padding(.top, 10)
             .padding(.bottom, 8)
@@ -384,6 +386,8 @@ struct UnitPropertiesPanel: View {
                         effectTracking = false
                     }
                 )
+                .allowsHitTesting(!colorLocked)
+                .opacity(colorLocked ? 0.4 : 1)
                 .padding(.horizontal, 8)
                 .padding(.top, 6)
                 .padding(.bottom, 8)

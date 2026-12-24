@@ -267,11 +267,12 @@ struct SceneEditorScreen: View {
                        selectedUnit.effect.kind != .none {
                         CameraEffectPowerBar(
                             effect: selectedUnit.effect,
-                            locked: scene.isColorLocked(unitName: selectedUnit.name, frameIndex: scene.currentIndex),
+                            locked: colorLockedFrame(for: selectedUnit.name) != nil,
                             onPowerDragBegan: prepareSelectionUndo,
                             onPowerChanged: previewSelectedEffectPower,
                             onPowerEnded: {
-                                _ = commitSelectedEffectPower(selectedUnit.effect.power)
+                                guard let current = self.selectedUnit, current.name == selectedUnit.name else { return }
+                                _ = commitSelectedEffectPower(current.effect.power)
                             }
                         )
                         .padding(.leading, UnitPropertiesPanel.effectsWidth + 12)
@@ -332,10 +333,7 @@ struct SceneEditorScreen: View {
                                 unitName: selectedUnit.name,
                                 frameIndex: scene.currentIndex
                             ),
-                            colorLocked: scene.isColorLocked(
-                                unitName: selectedUnit.name,
-                                frameIndex: scene.currentIndex
-                            ),
+                            colorLocked: colorLockedFrame(for: selectedUnit.name) != nil,
                             structureOwned: scene.isStructureLocked(
                                 unitName: selectedUnit.name,
                                 frameIndex: scene.currentIndex
@@ -440,36 +438,17 @@ struct SceneEditorScreen: View {
                     .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                     .padding(.top, 16)
                     .allowsHitTesting(false)
-            } else if let chip = selectedUnitTweenSpan {
-                HStack(spacing: 0) {
-                    Button {
-                        openTweenEasing(for: chip)
-                    } label: {
-                        Text(tweenChipTitle(chip))
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .frame(minHeight: 40)
-                    }
-                    .background(chip.easingType.chipColor)
-                    Button {
-                        deleteSelectedTween()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
-                    }
-                    .background(Color(red: 0x1a / 255, green: 0x1a / 255, blue: 0x1a / 255))
+            } else if tutorialStep == nil, mode != .range {
+                let chips = selectedUnitTweenChips
+                if !chips.isEmpty {
+                    TweenChipRow(chips: chips)
+                        .padding(.top, 10)
+                        .frame(maxWidth: .infinity)
+                        .padding(.leading, MainPanel.width + backExtraLeading + 60)
+                        .padding(.trailing, SeekFramesBar.barWidth)
+                        .paddingLeadingIsland()
+                        .paddingTrailingIsland()
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                .padding(.top, 10)
-                .frame(maxWidth: .infinity)
-                .padding(.leading, MainPanel.width + backExtraLeading + 60)
-                .padding(.trailing, SeekFramesBar.barWidth)
-                .paddingLeadingIsland()
-                .paddingTrailingIsland()
             }
         }
         .overlay(alignment: .topLeading) {
@@ -1223,11 +1202,20 @@ struct SceneEditorScreen: View {
         return animation.inRange(scene: scene, index: scene.currentIndex)
     }
 
+    private func colorLockedFrame(for name: String) -> Int? {
+        if scene.isColorLocked(unitName: name, frameIndex: scene.currentIndex) {
+            return scene.currentIndex
+        }
+        guard mode == .range else { return nil }
+        return rearrangeFrames.first { scene.isColorLocked(unitName: name, frameIndex: $0) }
+    }
+
     private func previewSelectedOpacity(_ alpha: CGFloat) {
         guard let selectedUnitName else {
             assertionFailure("SceneEditorScreen opacity preview without selected unit")
             return
         }
+        guard colorLockedFrame(for: selectedUnitName) == nil else { return }
         do {
             try scene.frames[scene.currentIndex].setUnitAlpha(alpha, unitNamed: selectedUnitName)
         } catch {
@@ -1236,15 +1224,12 @@ struct SceneEditorScreen: View {
     }
 
     /// Android seek-up: snap under 5% to 0, write the selected frames, rebake AUTO.
-    /// An interior lock leaves the live preview and returns false.
     private func commitSelectedOpacity(_ alpha: CGFloat) -> Bool {
         guard let selectedUnitName else {
             assertionFailure("SceneEditorScreen opacity commit without selected unit")
             return false
         }
-        if let locked = rearrangeFrames.first(where: {
-            scene.isColorLocked(unitName: selectedUnitName, frameIndex: $0)
-        }) {
+        if let locked = colorLockedFrame(for: selectedUnitName) {
             showToast(scene.unitTweens.colorLockMessage(unitName: selectedUnitName, frameIndex: locked))
             return false
         }
@@ -1266,9 +1251,7 @@ struct SceneEditorScreen: View {
             assertionFailure("SceneEditorScreen effect kind without selected unit")
             return
         }
-        if let locked = rearrangeFrames.first(where: {
-            scene.isColorLocked(unitName: selectedUnit.name, frameIndex: $0)
-        }) {
+        if let locked = colorLockedFrame(for: selectedUnit.name) {
             showToast(scene.unitTweens.colorLockMessage(unitName: selectedUnit.name, frameIndex: locked))
             return
         }
@@ -1292,9 +1275,7 @@ struct SceneEditorScreen: View {
             assertionFailure("SceneEditorScreen effect color without selected unit")
             return
         }
-        if let locked = rearrangeFrames.first(where: {
-            scene.isColorLocked(unitName: selectedUnit.name, frameIndex: $0)
-        }) {
+        if let locked = colorLockedFrame(for: selectedUnit.name) {
             showToast(scene.unitTweens.colorLockMessage(unitName: selectedUnit.name, frameIndex: locked))
             return
         }
@@ -1313,9 +1294,7 @@ struct SceneEditorScreen: View {
             assertionFailure("SceneEditorScreen custom effect color without selected unit")
             return
         }
-        if let locked = rearrangeFrames.first(where: {
-            scene.isColorLocked(unitName: selectedUnit.name, frameIndex: $0)
-        }) {
+        if let locked = colorLockedFrame(for: selectedUnit.name) {
             showToast(scene.unitTweens.colorLockMessage(unitName: selectedUnit.name, frameIndex: locked))
             return
         }
@@ -1339,6 +1318,7 @@ struct SceneEditorScreen: View {
             assertionFailure("SceneEditorScreen effect preview without selected unit")
             return
         }
+        guard colorLockedFrame(for: selectedUnit.name) == nil else { return }
         let current = selectedUnit.effect
         guard current.kind != .none else { return }
         let clamped = min(max(power, 0), 1)
@@ -1360,9 +1340,7 @@ struct SceneEditorScreen: View {
             assertionFailure("SceneEditorScreen effect commit without selected unit")
             return false
         }
-        if let locked = rearrangeFrames.first(where: {
-            scene.isColorLocked(unitName: selectedUnit.name, frameIndex: $0)
-        }) {
+        if let locked = colorLockedFrame(for: selectedUnit.name) {
             showToast(scene.unitTweens.colorLockMessage(unitName: selectedUnit.name, frameIndex: locked))
             return false
         }
@@ -2277,9 +2255,21 @@ struct SceneEditorScreen: View {
         return true
     }
 
-    private var selectedUnitTweenSpan: AutoTweenRange? {
-        guard let selectedUnit else { return nil }
-        return scene.unitTweens.findContaining(unitName: selectedUnit.name, frameIndex: scene.currentIndex)
+    private var selectedUnitTweenChips: [TweenChip] {
+        guard let selectedUnit else { return [] }
+        let name = rootTweenName(of: selectedUnit)
+        let index = scene.currentIndex
+        let motion = scene.unitTweens.findMotionForSpan(unitName: name, from: index, to: index)
+        let color = scene.unitTweens.findColorForSpan(unitName: name, from: index, to: index)
+        return [motion, color == motion ? nil : color].compactMap { span in
+            guard let span else { return nil }
+            return TweenChip(
+                title: tweenChipTitle(span),
+                color: span.easingType.chipColor,
+                edit: { openTweenEasing(for: span) },
+                delete: { deleteSelectedTween(span) }
+            )
+        }
     }
 
     private func tweenChipTitle(_ span: AutoTweenRange) -> String {
@@ -2293,7 +2283,7 @@ struct SceneEditorScreen: View {
         guard let selectedUnit else {
             return (nil, 1)
         }
-        guard let span = scene.unitTweens.findContaining(unitName: selectedUnit.name, frameIndex: index) else {
+        guard let span = scene.unitTweens.findContaining(unitName: rootTweenName(of: selectedUnit), frameIndex: index) else {
             return (nil, 1)
         }
         let scale: CGFloat
@@ -2343,14 +2333,6 @@ struct SceneEditorScreen: View {
             return false
         }
         let name = rootTweenName(of: selectedUnit)
-        if let intersecting = scene.unitTweens.findIntersecting(
-            unitName: name,
-            from: range.lowerBound,
-            to: range.upperBound,
-            channel: channel
-        ), intersecting.fromFrame != range.lowerBound || intersecting.toFrame != range.upperBound {
-            return false
-        }
         return UnitInbetweener.canPropagate(
             scene: scene,
             rootName: name,
@@ -2388,10 +2370,6 @@ struct SceneEditorScreen: View {
             from: range.lowerBound,
             to: range.upperBound,
             channel: tweenDraftChannel
-           ) ?? scene.unitTweens.findExact(
-            unitName: rootTweenName(of: selectedUnit),
-            from: range.lowerBound,
-            to: range.upperBound
            )
         {
             return (span.easingType, span.easingStrength, span.shakeFrequency)
@@ -2399,7 +2377,13 @@ struct SceneEditorScreen: View {
         return (.NO, Easing.defaultStrength, UnitTweenStorage.defaultShakeFrequency)
     }
 
+    private func isSelectedTween(_ span: AutoTweenRange) -> Bool {
+        guard let selectedUnit, rootTweenName(of: selectedUnit) == span.unitName else { return false }
+        return span.contains(scene.currentIndex) && scene.unitTweens.ranges.contains(span)
+    }
+
     private func openTweenEasing(for span: AutoTweenRange) {
+        guard isSelectedTween(span) else { return }
         tweenApplyRange = span.fromFrame...span.toFrame
         tweenDraftChannel = span.channel
         showingTweenEasing = true
@@ -2452,18 +2436,12 @@ struct SceneEditorScreen: View {
         tweenApplyRange = nil
     }
 
-    private func deleteSelectedTween() {
-        guard let selectedUnit else {
-            return
-        }
-        if scene.unitTweens.findContaining(unitName: selectedUnit.name, frameIndex: scene.currentIndex) == nil {
-            return
-        }
+    private func deleteSelectedTween(_ span: AutoTweenRange) {
+        guard isSelectedTween(span) else { return }
         do {
             try undo.commitTimeline(from: scene)
-            if try scene.removeUnitTweenContaining(unitName: selectedUnit.name, frameIndex: scene.currentIndex) != nil {
-                showToast("Tweening removed")
-            }
+            try scene.removeUnitTween(span)
+            showToast("Tweening removed")
         } catch {
             bail(error)
         }
