@@ -28,6 +28,17 @@ enum AppSettings {
     static let defaultExportOutroSeconds = 3
     static let defaultSkeletonColorRGB = 0xFF7100
     static let privacyPolicyURL = URL(string: "https://dc2.app/privacy.html")!
+    static let supportEmailURL = URL(string: "mailto:drawingcartoonsltd@gmail.com")!
+
+    /// `1.7 (12)`. Missing plist versions are a broken install.
+    static let versionCaption: String = {
+        guard let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+              !name.isEmpty
+        else {
+            fatalError("AppSettings missing CFBundleShortVersionString")
+        }
+        return "\(name) (\(XMLWrite.versionCode()))"
+    }()
 
     /// Show gray skeleton of the previous frame in the scene editor. Missing key defaults to `true`.
     static var showOnionSkeleton: Bool {

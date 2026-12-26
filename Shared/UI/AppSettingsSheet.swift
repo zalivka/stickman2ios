@@ -11,6 +11,7 @@ struct AppSettingsSheet: View {
     @State private var showingSkeletonColorPicker = false
     @State private var showingFileImporter = false
     @State private var showingInstalledPacks = false
+    @State private var showingAbout = false
     @State private var installedPackCount = InstalledPacks.count()
     @State private var paywallTrigger: PaywallTrigger?
     @State private var toast = ""
@@ -82,6 +83,9 @@ struct AppSettingsSheet: View {
                     paywallTrigger = .settings
                 }
             })
+        }
+        .sheet(isPresented: $showingAbout) {
+            AboutSheet()
         }
         .sheet(item: $paywallTrigger, onDismiss: {
             #if DEBUG
@@ -222,9 +226,17 @@ struct AppSettingsSheet: View {
                 "Privacy Policy",
                 systemImage: "arrow.up.right",
                 accessibilityLabel: "Privacy Policy",
-                divider: false
+                divider: true
             ) {
                 UIApplication.shared.open(AppSettings.privacyPolicyURL)
+            }
+            linkRow(
+                "About",
+                systemImage: "chevron.right",
+                accessibilityLabel: "About",
+                divider: false
+            ) {
+                showingAbout = true
             }
         }
     }
@@ -520,7 +532,7 @@ struct AppSettingsSheet: View {
 
     private var versionFooter: some View {
         HStack(spacing: 16) {
-            Text(Self.versionCaption)
+            Text(AppSettings.versionCaption)
             Text(Self.modeCaption)
         }
         .font(.system(size: 12, weight: .semibold))
@@ -570,16 +582,6 @@ struct AppSettingsSheet: View {
         types.append(contentsOf: [.data, .item])
         return types
     }
-
-    /// `1.0 (5)`. Missing plist versions are a broken install.
-    private static let versionCaption: String = {
-        guard let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-              !name.isEmpty
-        else {
-            fatalError("AppSettingsSheet missing CFBundleShortVersionString")
-        }
-        return "\(name) (\(XMLWrite.versionCode()))"
-    }()
 
     private static let modeCaption: String = {
         #if DEBUG
