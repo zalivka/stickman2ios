@@ -33,6 +33,8 @@ final class Purchases {
 
     @ObservationIgnored
     private var updatesTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var reportedTransactionIDs: Set<UInt64> = []
 
     private init() {
         isPro = UserDefaults.standard.bool(forKey: Self.proUnlockedCacheKey)
@@ -97,22 +99,17 @@ final class Purchases {
         isPurchasing = true
         defer { isPurchasing = false }
 
-        Analytics.event("purchase_started", [
-            "product_id": Self.proProductID,
-            "source": source
-        ])
-
         if product == nil {
             await loadProduct()
         }
         guard let product else {
-            Analytics.event("purchase_failed", [
-                "product_id": Self.proProductID,
-                "source": source,
-                "reason": "product_unavailable"
-            ])
             return .failed("Product unavailable. Check your connection and try again.")
         }
+
+        Analytics.event("purchase_started", [
+            "product_id": Self.proProductID,
+            "source": source
+        ])
 
         do {
             let result = try await runPurchase(product)
@@ -120,15 +117,18 @@ final class Purchases {
             case .success(let verification):
                 switch verification {
                 case .verified(let tx):
-                    applyEntitlement(true)
+                    let entitled = tx.productID == Self.proProductID && tx.revocationDate == nil
+                    if entitled {
+                        applyEntitlement(true)
+                        recordPurchased(transactionID: tx.id, source: source)
+                    } else {
+                        await refreshEntitlements()
+                    }
                     await tx.finish()
-                    Analytics.event("purchased", [
-                        "product_id": Self.proProductID,
-                        "source": source
-                    ])
-                    return .purchased
+                    return entitled ? .purchased : .failed("Purchase could not be verified.")
                 case .unverified(let tx, let error):
                     reportVerificationFailure(tx: tx, error: error, context: "Purchases.purchase")
+                    await tx.finish()
                     let nsError = error as NSError
                     Analytics.event("purchase_failed", [
                         "product_id": Self.proProductID,
@@ -141,17 +141,15 @@ final class Purchases {
                     return .failed(error.localizedDescription)
                 }
             case .pending:
-                Analytics.event("purchase_failed", [
+                Analytics.event("purchase_pending", [
                     "product_id": Self.proProductID,
-                    "source": source,
-                    "reason": "pending"
+                    "source": source
                 ])
                 return .pending
             case .userCancelled:
-                Analytics.event("purchase_failed", [
+                Analytics.event("purchase_canceled", [
                     "product_id": Self.proProductID,
-                    "source": source,
-                    "reason": "cancelled"
+                    "source": source
                 ])
                 return .cancelled
             @unknown default:
@@ -162,6 +160,12 @@ final class Purchases {
                 ])
                 return .failed("Purchase could not be completed.")
             }
+        } catch StoreKitError.userCancelled {
+            Analytics.event("purchase_canceled", [
+                "product_id": Self.proProductID,
+                "source": source
+            ])
+            return .cancelled
         } catch {
             let classified = classifyStoreKitError(error)
             let nsError = error as NSError
@@ -292,7 +296,7 @@ final class Purchases {
         )
     }
 
-    func restore() async -> RestoreOutcome {
+    func restore(source: String) async -> RestoreOutcome {
         guard !isRestoring else { return isPro ? .restored : .notFound }
         isRestoring = true
         defer { isRestoring = false }
@@ -306,7 +310,10 @@ final class Purchases {
             return .failed("Could not sync with the App Store. Check your connection and try again.")
         }
         await refreshEntitlements()
-        Analytics.event("purchase_restored", ["found": isPro])
+        Analytics.event("purchase_restored", [
+            "found": isPro,
+            "source": source
+        ])
         return isPro ? .restored : .notFound
     }
 
@@ -327,15 +334,25 @@ final class Purchases {
             let wasPro = isPro
             await refreshEntitlements()
             await tx.finish()
-            if tx.productID == Self.proProductID, !wasPro, isPro {
-                Analytics.event("purchased", [
-                    "product_id": Self.proProductID,
-                    "source": "transaction_update"
-                ])
+            if tx.productID == Self.proProductID,
+               tx.revocationDate == nil,
+               !isPurchasing,
+               !wasPro,
+               isPro {
+                recordPurchased(transactionID: tx.id, source: "transaction_update")
             }
         case .unverified(let tx, let error):
             reportVerificationFailure(tx: tx, error: error, context: "Purchases.handleTransactionUpdate")
+            await tx.finish()
         }
+    }
+
+    private func recordPurchased(transactionID: UInt64, source: String) {
+        guard reportedTransactionIDs.insert(transactionID).inserted else { return }
+        Analytics.event("purchased", [
+            "product_id": Self.proProductID,
+            "source": source
+        ])
     }
 
     private func reportVerificationFailure(

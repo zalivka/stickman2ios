@@ -222,7 +222,15 @@ struct PaywallSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @State private var didConvert = false
+    private enum DismissalOutcome: String {
+        case dismissed
+        case purchased
+        case restored
+        case pending
+        case debugReset = "debug_reset"
+    }
+
+    @State private var outcome: DismissalOutcome = .dismissed
     @State private var toast = ""
     private let purchases = Purchases.shared
 
@@ -263,7 +271,8 @@ struct PaywallSheet: View {
             let artWidth = min(geometry.size.width * 0.40, max(160, geometry.size.width - 360))
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    RiderPreview(playing: !reduceMotion && scenePhase == .active)
+                    RiderPreview(playing: !reduceMotion && scenePhase == .active,
+                                 onRiderTapped: { Analytics.event("paywall_cucumber_tapped", ["source": trigger.source]) })
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .accessibilityHidden(true)
                         .overlay(alignment: .topLeading) {
@@ -272,7 +281,7 @@ struct PaywallSheet: View {
                         #if DEBUG
                         .overlay(alignment: .bottomLeading) {
                             Button("Remove purchase") {
-                                didConvert = true
+                                outcome = .debugReset
                                 purchases.debugResetPurchase()
                                 dismiss()
                                 ToastCenter.show("Purchase reset")
@@ -315,7 +324,11 @@ struct PaywallSheet: View {
             Task { await purchases.loadProduct() }
         }
         .onDisappear {
-            if !didConvert { Analytics.event("paywall_dismissed", ["source": trigger.source]) }
+            guard outcome != .debugReset else { return }
+            Analytics.event("paywall_dismissed", [
+                "source": trigger.source,
+                "outcome": outcome.rawValue
+            ])
         }
     }
 
@@ -518,24 +531,24 @@ struct PaywallSheet: View {
             return
         }
         switch await purchases.purchase(source: trigger.source) {
-        case .purchased: finish("Pro unlocked!")
-        case .pending: finish("Purchase is pending approval")
+        case .purchased: close(with: .purchased, message: "Pro unlocked!")
+        case .pending: close(with: .pending, message: "Purchase is pending approval")
         case .cancelled: break
         case .failed(let message): showToast(message)
         }
     }
 
     private func restore() async {
-        switch await purchases.restore() {
-        case .restored: finish("Pro unlocked!")
+        switch await purchases.restore(source: trigger.source) {
+        case .restored: close(with: .restored, message: "Pro unlocked!")
         case .notFound: showToast("No previous purchase found")
         case .cancelled: break
         case .failed(let message): showToast(message)
         }
     }
 
-    private func finish(_ message: String) {
-        didConvert = true
+    private func close(with outcome: DismissalOutcome, message: String) {
+        self.outcome = outcome
         dismiss()
         ToastCenter.show(message)
     }
@@ -552,11 +565,17 @@ struct PaywallSheet: View {
 
 private struct RiderPreview: UIViewRepresentable {
     let playing: Bool
+    let onRiderTapped: () -> Void
 
-    func makeUIView(context: Context) -> RiderView { RiderView() }
+    func makeUIView(context: Context) -> RiderView {
+        let view = RiderView()
+        view.onRiderTapped = onRiderTapped
+        return view
+    }
 
     func updateUIView(_ view: RiderView, context: Context) {
         view.setPlaying(playing)
+        view.onRiderTapped = onRiderTapped
     }
 
     static func dismantleUIView(_ view: RiderView, coordinator: ()) {

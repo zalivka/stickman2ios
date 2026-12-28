@@ -43,7 +43,7 @@ Registered in `Analytics.boot()` and refreshed via `Analytics.refreshSuperProper
 | `monetization_enabled` | `Bool` | `AppSettings.monetizationEnabled` |
 | `is_pro` | `Bool` | `AppSettings.isPro` (backed by StoreKit 2 `Transaction.currentEntitlements` via `Purchases.swift`, with DEBUG toggle support) |
 | `first_installed_version` | `String` | `Records.firstInstalledVersion` (`CFBundleShortVersionString` recorded on first launch) |
-| `is_early_adopter` | `Bool` | `FreeLimits.isEarlyAdopter` (`true` for `< 1.7` installs or StoreKit `AppTransaction` builds `<= 11`) |
+| `is_early_adopter` | `Bool` | `FreeLimits.isEarlyAdopter` (`true` when the locally recorded first launch version is below `1.7`) |
 
 ---
 
@@ -73,17 +73,20 @@ Registered in `Analytics.boot()` and refreshed via `Analytics.refreshSuperProper
 | Event | Properties | Where | Trigger | Android parity |
 | :--- | :--- | :--- | :--- | :--- |
 | `slots_limit_hit` | `location: "load_grid" \| "save_sheet" \| "import"`, `saved_count: Int` | `SavedScenesScreen.swift`, `SceneEditorScreen.swift`, `IncomingScene.swift` | Free user hits the saved scene cap (6 for `< 1.7`, 3 for `>= 1.7`) | — |
-| `item_slots_limit_hit` | `location: "save_sheet" \| "copy_sheet" \| "import"`, `items_count: Int` | `SkeletonSaveScreen.swift`, `CustomItemsListScreen.swift`, `IncomingScene.swift` | Free user hits the custom item cap (6 for `< 1.7` create/copy; 3 for `>= 1.7` create/copy/import) | — |
+| `item_slots_limit_hit` | `location: "save_sheet" \| "copy_sheet" \| "import"`, `items_count: Int` | `SkeletonSaveScreen.swift`, `CustomItemsListScreen.swift`, `IncomingScene.swift` | Free `>= 1.7` install hits the shared three-item cap for creation, copying and imports. Pre-1.7 installs hit the six-item cap on creation or copying only, never on import. | — |
 | `pack_limit_hit` | `location: "import"`, `packs_count: Int` | `IncomingScene.swift` | Free `>= 1.7` user hits the 3 imported `.atp` pack cap | — |
-| `export_limit_hit` | `frames_number: Int`, `max_free_frames: Int` | `SceneEditorScreen.swift` | Free user attempts to export a scene longer than `FreeLimits.maxExportKeyframes` (50 for `< 1.7`, 30 for `>= 1.7`) | — |
+| `export_limit_hit` | `frames_number: Int`, `max_free_frames: Int` | `SceneEditorScreen.swift` | Free `>= 1.7` install attempts to export more than 30 keyframes. Pre-1.7 installs have no export cap and never emit this event. | — |
 | `save_override_recent` | `slots_full: Bool` | `SceneEditorScreen.swift` (`SaveProjectSheet`) | User confirms overriding a recent saved scene | — |
-| `paywall_shown` | `source: "landing" \| "settings" \| "side_menu" \| "last_project_slot" \| "slots_limit_save" \| "slots_limit_import" \| "item_slots_limit_save" \| "item_slots_limit_copy" \| "item_slots_limit_import" \| "pack_limit_import" \| "export_frames_limit"` | `PaywallSheet.swift` | Paywall sheet appears | — |
-| `paywall_dismissed` | `source: String` | `PaywallSheet.swift` | Paywall sheet closes without completing a purchase, pending purchase, or restore | — |
-| `product_load_failed` | `product_id: String`, `reason: String`, `error_domain?: String`, `error_code?: Int`, `error_desc?: String` | `Purchases.swift` | `Product.products(for:)` returns empty or throws | — |
-| `purchase_started` | `product_id: String`, `source: String` | `Purchases.swift` | User taps Unlock Pro | — |
-| `purchased` | `product_id: String`, `source: String` | `Purchases.swift` | StoreKit 2 verified purchase succeeds (including `"transaction_update"` for Ask-to-Buy / interrupted purchases) | `TrialSubsActivity.java` |
-| `purchase_failed` | `product_id: String`, `source: String`, `reason: "cancelled" \| "pending" \| "product_unavailable" \| "unverified" \| "purchase_not_allowed" \| "product_unavailable_storekit" \| "network" \| "not_available_in_storefront" \| "system_error" \| ...`, `error_domain?: String`, `error_code?: Int`, `error_desc?: String` | `Purchases.swift` | StoreKit 2 purchase fails, is pending, or is cancelled by user | — |
-| `purchase_restored` | `found: Bool` | `Purchases.swift` | User taps Restore Purchases (`AppStore.sync()`) | — |
+| `paywall_shown` | `source: "landing" \| "settings" \| "side_menu" \| "last_project_slot" \| "slots_limit_save" \| "slots_limit_import" \| "item_slots_limit_save" \| "item_slots_limit_copy" \| "item_slots_limit_import" \| "pack_limit_import" \| "installed_packs_settings" \| "export_frames_limit"` | `PaywallSheet.swift` | Paywall sheet appears | — |
+| `paywall_dismissed` | `source: String`, `outcome: "dismissed" \| "purchased" \| "restored" \| "pending"` | `PaywallSheet.swift` | Paywall sheet closes (every non-debug close records its distinct outcome) | — |
+| `paywall_cucumber_tapped` | `source: String` | `PaywallSheet.swift`, `RiderView.swift` | User taps the rider on the paywall animation (before the fall starts) | — |
+| `product_load_failed` | `product_id: String`, `reason: String`, `error_domain?: String`, `error_code?: Int`, `error_desc?: String` | `Purchases.swift` | `Product.products(for:)` returns empty or throws (separate from checkout starts) | — |
+| `purchase_started` | `product_id: String`, `source: String` | `Purchases.swift` | Checkout begins with a loaded `Product` | — |
+| `purchased` | `product_id: String`, `source: String` | `Purchases.swift` | StoreKit 2 verified purchase succeeds (including `"transaction_update"` when a delayed/pending approval later verifies) | `TrialSubsActivity.java` |
+| `purchase_pending` | `product_id: String`, `source: String` | `Purchases.swift` | StoreKit 2 purchase is pending approval (e.g. Ask to Buy); does not grant PRO or count as revenue | `BillingAnalytics.java` |
+| `purchase_canceled` | `product_id: String`, `source: String` | `Purchases.swift` | User cancels StoreKit 2 checkout (both `.userCancelled` result and thrown `StoreKitError.userCancelled`) | `BillingAnalytics.java` |
+| `purchase_failed` | `product_id: String`, `source: String`, `reason: "unverified" \| "purchase_not_allowed" \| "product_unavailable_storekit" \| "network" \| "not_available_in_storefront" \| "system_error" \| ...`, `error_domain?: String`, `error_code?: Int`, `error_desc?: String` | `Purchases.swift` | StoreKit 2 purchase attempt fails with a technical or verification error | — |
+| `purchase_restored` | `found: Bool`, `source: String` | `Purchases.swift` | User taps Restore Purchases (`AppStore.sync()`); not counted as new revenue | — |
 
 ---
 

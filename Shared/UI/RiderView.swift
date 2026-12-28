@@ -12,11 +12,16 @@ final class RiderView: UIView {
     private var displayedTick = 0
     private var fall: RiderFall?
     private var playing = false
+    var onRiderTapped: (() -> Void)?
     private let impact = UIImpactFeedbackGenerator(style: .light)
 
     override init(frame: CGRect) {
-        guard let url = Bundle.main.url(forResource: "cucumber_ride", withExtension: "ats"),
-              let sheet = UIImage(named: "cucumber_sheet") else { fatalError("Missing paywall artwork") }
+        let url = Bundle.main.url(forResource: "cucumber_ride", withExtension: "ats", subdirectory: "chrome")
+            ?? Bundle.main.url(forResource: "cucumber_ride", withExtension: "ats")
+        let sheetURL = Bundle.main.url(forResource: "cucumber_sheet", withExtension: "png", subdirectory: "chrome")
+            ?? Bundle.main.url(forResource: "cucumber_sheet", withExtension: "png")
+        guard let url, let sheetURL, let sheet = UIImage(contentsOfFile: sheetURL.path)
+        else { fatalError("Missing paywall artwork") }
         paper = sheet
         do {
             let (scene, items, _) = try SceneLoader.load(url: url)
@@ -102,6 +107,7 @@ final class RiderView: UIView {
         let across = (y - seat.y) * cos(axis) - (x - seat.x) * sin(axis)
         // Tapered body, including the head beyond the chest joint. Ignore the paper and timeline.
         guard (-12...268).contains(along), abs(across - along * 0.08) < 70 else { return }
+        onRiderTapped?()
         elapsed = Double(displayedTick) / 30
         fall = RiderFall(direction: across < along * 0.08 ? 1 : -1)
         impact.prepare()
