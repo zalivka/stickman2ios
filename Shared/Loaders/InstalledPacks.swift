@@ -101,7 +101,7 @@ nonisolated enum InstalledPacks {
             return []
         }
         return urls.compactMap { url in
-            if url.pathExtension.lowercased() != ext {
+            if url.hasDirectoryPath || url.pathExtension.lowercased() != ext {
                 return nil
             }
             let stem = url.deletingPathExtension().lastPathComponent
@@ -139,29 +139,31 @@ nonisolated enum InstalledPacks {
         }
     }
 
-    /// Removes `{sys}.atp`, a leftover `~{sys}.atp`, and `{sys}.atp.bak`. Does not touch the app bundle.
-    static func delete(_ sysName: String) throws {
-        if !isPackSysName(sysName) || isBundledName(sysName) {
-            throw ZipError(message: "Could not delete \(sysName)")
-        }
+    /// Use the actual inventory entry: even an invalid pack name must be removable.
+    static func delete(_ archive: URL) throws {
         let fm = FileManager.default
-        let dir = directory()
-        let names = ["\(sysName).\(ext)", "~\(sysName).\(ext)", "\(sysName).\(ext).bak"]
-        var removed = false
-        for name in names {
-            let url = dir.appendingPathComponent(name)
-            if !fm.fileExists(atPath: url.path) {
-                continue
+        let selected = try archive.resourceValues(forKeys: [.fileResourceIdentifierKey, .isDirectoryKey])
+        guard selected.isDirectory == false else {
+            throw ZipError(message: "Cannot delete pack file \(archive.lastPathComponent)")
+        }
+        let url = try archives().first { candidate in
+            let listed = try candidate.resourceValues(forKeys: [.fileResourceIdentifierKey])
+            guard let selectedID = selected.fileResourceIdentifier,
+                  let listedID = listed.fileResourceIdentifier else {
+                return candidate.resolvingSymlinksInPath().path == archive.resolvingSymlinksInPath().path
             }
-            do {
-                try fm.removeItem(at: url)
-                removed = true
-            } catch {
-                throw ZipError(message: "Could not delete \(sysName): \(error)")
+            return selectedID.isEqual(listedID)
+        }
+        guard let url else {
+            throw ZipError(message: "Cannot delete pack file \(archive.lastPathComponent)")
+        }
+        let name = url.lastPathComponent
+        for sidecar in ["~\(name)", "\(name).bak"] {
+            let file = directory().appendingPathComponent(sidecar)
+            if fm.fileExists(atPath: file.path), try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
+                try fm.removeItem(at: file)
             }
         }
-        if !removed {
-            throw ZipError(message: "Could not delete \(sysName): pack file is missing")
-        }
+        try fm.removeItem(at: url)
     }
 }

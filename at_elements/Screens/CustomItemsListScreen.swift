@@ -17,7 +17,6 @@ struct CustomItemsListScreen: View {
     @State private var copyName = ""
     @State private var copyError = ""
     @State private var shareItem: CustomItems.Item?
-    @State private var pendingCopy: CustomItems.Item?
     @State private var paywallTrigger: PaywallTrigger?
     @State private var newHintToken = 0
     @State private var newHintVisible = false
@@ -27,11 +26,11 @@ struct CustomItemsListScreen: View {
     @AppStorage(Records.debugEarlyAdopterOverrideKey) private var debugEarlyAdopter = false
     #endif
 
-    private var limitProjectSlots: Bool {
+    private var maxCustomItems: Int? {
         #if DEBUG
         let _ = (debugMonetizationEnabled, debugLimitProjectSlots, debugEarlyAdopter)
         #endif
-        return AppSettings.limitProjectSlots
+        return AppSettings.maxCustomItems
     }
 
     var body: some View {
@@ -94,31 +93,12 @@ struct CustomItemsListScreen: View {
                 onCancel: { copyItem = nil },
                 onCopy: { confirmCopy(item) }
             )
+            .sheet(item: $paywallTrigger) { trigger in
+                PaywallSheet(trigger: trigger)
+            }
         }
         .sheet(item: $shareItem) { item in
             ActivityShareSheet(url: item.url)
-        }
-        .alert("Last Free Slot", isPresented: Binding(
-            get: { pendingCopy != nil },
-            set: { if !$0 { pendingCopy = nil } }
-        )) {
-            Button("Duplicate Anyway") {
-                guard let item = pendingCopy else { return }
-                pendingCopy = nil
-                duplicateItem(item)
-            }
-            Button("Upgrade to Pro") {
-                pendingCopy = nil
-                paywallTrigger = .lastCustomItemSlot(max: FreeLimits.maxCustomItems, origin: "copy")
-            }
-            Button("Cancel", role: .cancel) {
-                pendingCopy = nil
-            }
-        } message: {
-            Text("This will use your last free custom-item slot. After duplicating, you must delete an item or upgrade to Pro to save a new one.")
-        }
-        .sheet(item: $paywallTrigger) { trigger in
-            PaywallSheet(trigger: trigger)
         }
     }
 
@@ -130,10 +110,11 @@ struct CustomItemsListScreen: View {
                     .tracking(0.66)
                     .foregroundStyle(.white.opacity(0.58))
                 Spacer(minLength: 0)
-                if limitProjectSlots {
-                    let maxSlots = FreeLimits.maxCustomItems
+                if let maxSlots = maxCustomItems {
                     let isFull = items.count >= maxSlots
-                    Text("\(items.count) / \(maxSlots) FREE")
+                    Text(FreeLimits.isEarlyAdopter
+                         ? "\(max(0, maxSlots - items.count)) SLOTS LEFT · UNLIMITED IMPORTS"
+                         : "\(items.count) / \(maxSlots) FREE")
                         .font(.system(size: 11, weight: .bold))
                         .tracking(0.66)
                         .foregroundStyle(isFull ? Color(red: 0xD9 / 255, green: 0x38 / 255, blue: 0x3A / 255) : .white.opacity(0.58))
@@ -240,31 +221,13 @@ struct CustomItemsListScreen: View {
     }
 
     private func confirmCopy(_ item: CustomItems.Item) {
-        if AppSettings.limitProjectSlots && !CustomItems.canSave(name: copyName) {
-            Analytics.event("item_slots_limit_hit", [
-                "location": "copy_sheet",
-                "items_count": items.count
-            ])
-            copyItem = nil
-            paywallTrigger = .customItemSlotsLimit(
-                used: items.count,
-                max: FreeLimits.maxCustomItems,
-                origin: "copy"
-            )
-            return
-        }
-        if AppSettings.limitProjectSlots, FreeLimits.isEarlyAdopter, CustomItems.usesLastFreeSlot(name: copyName) {
-            pendingCopy = item
-            return
-        }
-        duplicateItem(item)
-    }
-
-    private func duplicateItem(_ item: CustomItems.Item) {
         do {
             try CustomItems.copy(item, as: copyName)
             copyItem = nil
             items = CustomItems.collect()
+        } catch CustomItems.CopyError.slotLimitReached(let used, let max) {
+            Analytics.event("item_slots_limit_hit", ["location": "copy_sheet", "items_count": used])
+            paywallTrigger = .customItemSlotsLimit(used: used, max: max, origin: "copy")
         } catch CustomItems.CopyError.illegalName {
             copyError = "Illegal symbols"
         } catch CustomItems.CopyError.exists {

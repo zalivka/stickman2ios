@@ -76,6 +76,7 @@ struct SceneEditorScreen: View {
     @State private var showingSave = false
     @State private var savingProject = false
     @State private var showingLastSlotAlert = false
+    @State private var savePaywallTrigger: PaywallTrigger?
     @State private var paywallTrigger: PaywallTrigger? = nil
     @State private var saveName = ""
     @State private var saveError = ""
@@ -585,20 +586,21 @@ struct SceneEditorScreen: View {
             .disabled(savingProject)
             .interactiveDismissDisabled(savingProject)
             .overlay { if savingProject { ProgressView() } }
+            .alert("Last Free Slot", isPresented: $showingLastSlotAlert) {
+                Button("Save Anyway") { saveProject() }
+                Button("Upgrade to Pro") {
+                    savePaywallTrigger = .lastProjectSlot(max: FreeLimits.maxProjectSlots)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This will use your last free project slot. After saving, you must delete a project or upgrade to Pro to save a new one.")
+            }
+            .sheet(item: $savePaywallTrigger) { trigger in
+                PaywallSheet(trigger: trigger)
+            }
         }
         .sheet(item: $paywallTrigger) { trigger in
             PaywallSheet(trigger: trigger)
-        }
-        .alert("Last Free Slot", isPresented: $showingLastSlotAlert) {
-            Button("Save Anyway") {
-                saveProject()
-            }
-            Button("Upgrade to Pro") {
-                paywallTrigger = .lastProjectSlot(max: FreeLimits.maxProjectSlots)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This will use your last free project slot. After saving, you must delete a project or upgrade to Pro to save a new one.")
         }
         .alert(leaveAlertTitle, isPresented: $showingLeaveAlert) {
             Button("Save") { saveFromLeave() }
@@ -2017,13 +2019,13 @@ struct SceneEditorScreen: View {
 
     private func saveFromLeave() {
         dismissAfterSave = true
-        if let lastSavedName {
-            saveName = lastSavedName
+        saveError = ""
+        saveName = lastSavedName ?? SceneSaver.generateName()
+        // Only an existing destination can bypass the sheet that owns quota prompts.
+        if let lastSavedName, SavedScenes.exists(name: lastSavedName) {
             confirmSave()
             return
         }
-        saveError = ""
-        saveName = SceneSaver.generateName()
         showingSave = true
     }
 
@@ -2043,9 +2045,7 @@ struct SceneEditorScreen: View {
                 "location": "save_sheet",
                 "saved_count": savedCount
             ])
-            showingSave = false
-            dismissAfterSave = false
-            paywallTrigger = .projectSlotsLimit(
+            savePaywallTrigger = .projectSlotsLimit(
                 used: savedCount,
                 max: FreeLimits.maxProjectSlots,
                 origin: "save"
@@ -2053,7 +2053,6 @@ struct SceneEditorScreen: View {
             return
         }
         if replaced == nil, AppSettings.limitProjectSlots, FreeLimits.isEarlyAdopter, SavedScenes.usesLastFreeSlot(name: saveName) {
-            showingSave = false
             showingLastSlotAlert = true
             return
         }
@@ -2133,8 +2132,7 @@ struct SceneEditorScreen: View {
             showToast("Add more frames first")
             return
         }
-        let maxFrames = FreeLimits.maxExportKeyframes
-        if AppSettings.limitExportKeyframes && scene.frames.count > maxFrames {
+        if let maxFrames = AppSettings.maxExportKeyframes, scene.frames.count > maxFrames {
             Analytics.event("export_limit_hit", [
                 "frames_number": scene.frames.count,
                 "max_free_frames": maxFrames

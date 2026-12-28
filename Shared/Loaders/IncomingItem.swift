@@ -45,10 +45,11 @@ enum IncomingItem {
         if !SceneSaver.isGoodFileName(name) {
             throw Failure.illegalName
         }
-        if AppSettings.limitProjectSlots && FreeLimits.limitImportedItems && !CustomItems.canSave(name: name) {
-            throw Failure.slotLimitReached(used: CustomItems.collect().count, max: FreeLimits.maxCustomItems)
-        }
         let dest = CustomItems.file(systemName: name)
+        if !FreeLimits.isEarlyAdopter, !FileManager.default.fileExists(atPath: dest.path),
+           let limit = CustomItems.newItemLimitReached() {
+            throw Failure.slotLimitReached(used: limit.used, max: limit.max)
+        }
         do {
             try await Task.detached(priority: .userInitiated) {
                 try VerifiedArchive.item.install(zip, to: dest)

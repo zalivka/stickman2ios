@@ -68,7 +68,7 @@ private struct ManifestBootView: View {
     @State private var ready = false
     @State private var pendingURL: URL?
     @State private var toast = ""
-    @State private var paywallTrigger: PaywallTrigger?
+    @State private var importPaywall = ImportPaywallPresenter()
 
     var body: some View {
         let _ = BootLog.say("ManifestBootView.body ready=\(ready)")
@@ -115,9 +115,7 @@ private struct ManifestBootView: View {
             guard let text = note.object as? String, !text.isEmpty else { return }
             showToast(text)
         }
-        .sheet(item: $paywallTrigger) { trigger in
-            PaywallSheet(trigger: trigger)
-        }
+        .background(ImportPaywallPresenter.Anchor(presenter: importPaywall))
         .overlay {
             if !toast.isEmpty {
                 Text(toast)
@@ -178,8 +176,8 @@ private struct ManifestBootView: View {
             switch await IncomingFile.importURL(url) {
             case .imported(let message), .failed(let message):
                 showToast(message)
-            case .limitReached(let trigger, _):
-                paywallTrigger = trigger
+            case .limitReached(let trigger, let message):
+                importPaywall.present(trigger, fallback: message)
             }
         }
     }

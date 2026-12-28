@@ -10,6 +10,7 @@ struct AppSettingsSheet: View {
     @State private var skeletonColorRGB: Int
     @State private var showingSkeletonColorPicker = false
     @State private var showingFileImporter = false
+    @State private var importPaywall = ImportPaywallPresenter()
     @State private var showingInstalledPacks = false
     @State private var showingAbout = false
     @State private var installedPackCount = InstalledPacks.count()
@@ -63,6 +64,7 @@ struct AppSettingsSheet: View {
                     .allowsHitTesting(false)
             }
         }
+        .background(ImportPaywallPresenter.Anchor(presenter: importPaywall))
         .fileImporter(
             isPresented: $showingFileImporter,
             allowedContentTypes: Self.importContentTypes,
@@ -75,24 +77,18 @@ struct AppSettingsSheet: View {
         .sheet(isPresented: $showingInstalledPacks, onDismiss: {
             installedPackCount = InstalledPacks.count()
         }) {
-            InstalledPacksSheet(onUnlockPro: {
-                showingInstalledPacks = false
-                if let maxPacks = FreeLimits.maxInstalledPacks {
-                    paywallTrigger = .packLimit(used: InstalledPacks.count(), max: maxPacks)
-                } else {
-                    paywallTrigger = .settings
-                }
-            })
+            InstalledPacksSheet()
         }
         .sheet(isPresented: $showingAbout) {
             AboutSheet()
         }
-        .sheet(item: $paywallTrigger, onDismiss: {
-            #if DEBUG
+        #if DEBUG
+        .onChange(of: Purchases.shared.isPro) { _, _ in
             exportOutroLogo = AppSettings.exportOutroLogo
             limitProjectSlots = AppSettings.limitProjectSlots
-            #endif
-        }) { trigger in
+        }
+        #endif
+        .sheet(item: $paywallTrigger) { trigger in
             PaywallSheet(trigger: trigger)
         }
         .sheet(isPresented: $showingSkeletonColorPicker) {
@@ -263,7 +259,7 @@ struct AppSettingsSheet: View {
                 switchRow("Outro logo", isOn: $exportOutroLogo, indent: 16, divider: true)
                 switchRow(
                     "1.7+ limits",
-                    detail: simulateNewInstallCohort ? "30f, 3/3/3" : "50f, 6/6, ∞ packs",
+                    detail: simulateNewInstallCohort ? "30f, 3/3/3" : "∞f, 6/6, ∞ packs",
                     isOn: $simulateNewInstallCohort,
                     indent: 16,
                     divider: true
@@ -551,8 +547,8 @@ struct AppSettingsSheet: View {
                 case .imported(let message), .failed(let message):
                     installedPackCount = InstalledPacks.count()
                     showToast(message)
-                case .limitReached(let trigger, _):
-                    paywallTrigger = trigger
+                case .limitReached(let trigger, let message):
+                    importPaywall.present(trigger, fallback: message)
                 }
             }
         }
@@ -596,10 +592,29 @@ struct AppSettingsSheet: View {
 }
 
 private struct InstalledPacksSheet: View {
-    var onUnlockPro: () -> Void
+    private struct Archive {
+        let url: URL
+        let name: String
+        let title: String
+        let detail: String
+
+        init(url: URL) {
+            self.url = url
+            name = url.deletingPathExtension().lastPathComponent
+            if name != Pack.customName, let pack = Manifest.shared.pack(named: name) {
+                title = pack.title
+                detail = "\(name) · \(pack.items.count) items"
+            } else {
+                title = url.lastPathComponent
+                detail = "Could not load pack"
+            }
+        }
+    }
+
     @Environment(\.dismiss) private var dismiss
-    @State private var userPacks: [Pack] = []
-    @State private var pendingDelete: Pack?
+    @State private var userPacks: [Archive] = []
+    @State private var pendingDelete: Archive?
+    @State private var paywallTrigger: PaywallTrigger?
     @State private var toast = ""
 
     private var maxPacks: Int? {
@@ -634,7 +649,7 @@ private struct InstalledPacksSheet: View {
                             .padding(.vertical, 12)
                     } else {
                         VStack(spacing: 0) {
-                            ForEach(Array(userPacks.enumerated()), id: \.element.name) { idx, pack in
+                            ForEach(Array(userPacks.enumerated()), id: \.element.url) { idx, pack in
                                 packRow(pack, divider: idx < userPacks.count - 1)
                             }
                         }
@@ -646,7 +661,9 @@ private struct InstalledPacksSheet: View {
                     }
 
                     if let maxPacks, userPacks.count >= maxPacks {
-                        Button(action: onUnlockPro) {
+                        Button {
+                            paywallTrigger = .packLimit(used: userPacks.count, max: maxPacks, origin: "settings")
+                        } label: {
                             Text("Unlock Pro for unlimited packs")
                                 .font(.system(size: 15, weight: .bold))
                                 .foregroundStyle(.black)
@@ -679,27 +696,26 @@ private struct InstalledPacksSheet: View {
                     .allowsHitTesting(false)
             }
         }
-        .task {
-            await reloadPacks()
+        .onAppear(perform: reloadPacks)
+        .onReceive(NotificationCenter.default.publisher(for: .installedPacksDidChange)) { _ in
+            pendingDelete = nil
+            reloadPacks()
+        }
+        .sheet(item: $paywallTrigger) { trigger in
+            PaywallSheet(trigger: trigger)
         }
         .alert(
             "Delete \(pendingDelete?.title ?? "")?",
             isPresented: Binding(
                 get: { pendingDelete != nil },
                 set: { if !$0 { pendingDelete = nil } }
-            )
-        ) {
-            Button("Delete", role: .destructive) {
-                if let pack = pendingDelete {
-                    pendingDelete = nil
-                    deletePack(pack)
-                }
-            }
-            Button("Cancel", role: .cancel) {
-                pendingDelete = nil
-            }
-        } message: {
-            Text("Removes the imported pack file from this device.")
+            ),
+            presenting: pendingDelete
+        ) { pack in
+            Button("Delete", role: .destructive) { deletePack(pack) }
+            Button("Cancel", role: .cancel) {}
+        } message: { pack in
+            Text("Removes \(pack.url.lastPathComponent) from this device.")
         }
     }
 
@@ -721,14 +737,14 @@ private struct InstalledPacksSheet: View {
         .background(SkeletonChrome.pane)
     }
 
-    private func packRow(_ pack: Pack, divider: Bool) -> some View {
+    private func packRow(_ pack: Archive, divider: Bool) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(pack.title)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                Text("\(pack.name) · \(pack.items.count) items")
+                Text(pack.detail)
                     .font(.system(size: 12))
                     .foregroundStyle(Color.white.opacity(0.55))
                     .lineLimit(1)
@@ -761,16 +777,14 @@ private struct InstalledPacksSheet: View {
         }
     }
 
-    private func reloadPacks() async {
-        let all = await Manifest.shared.queryPacks(.empty())
-        userPacks = all.filter { InstalledPacks.contains($0.name) }
+    private func reloadPacks() {
+        userPacks = InstalledPacks.archives().map(Archive.init(url:))
     }
 
-    private func deletePack(_ pack: Pack) {
+    private func deletePack(_ pack: Archive) {
         Task {
             do {
-                try InstalledPacks.delete(pack.name)
-                userPacks.removeAll { $0.name == pack.name }
+                try InstalledPacks.delete(pack.url)
                 ThumbCache.drop(packName: pack.name)
                 _ = await Manifest.shared.requestRemoveUserPack(pack.name)
                 NotificationCenter.default.post(name: .installedPacksDidChange, object: nil)

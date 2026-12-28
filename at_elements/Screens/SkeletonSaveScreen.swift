@@ -12,7 +12,6 @@ struct SkeletonSaveScreen: View {
     @State private var items: [CustomItems.Item] = []
     @State private var pending: CustomItems.Item?
     @State private var saving = false
-    @State private var showingLastSlotAlert = false
     @State private var paywallTrigger: PaywallTrigger?
 
     init(
@@ -100,17 +99,6 @@ struct SkeletonSaveScreen: View {
             Button("Cancel", role: .cancel) {
                 pending = nil
             }
-        }
-        .alert("Last Free Slot", isPresented: $showingLastSlotAlert) {
-            Button("Save Anyway") {
-                saveNewItem()
-            }
-            Button("Upgrade to Pro") {
-                paywallTrigger = .lastCustomItemSlot(max: FreeLimits.maxCustomItems, origin: "save")
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This will use your last free custom-item slot. After saving, you must delete an item or upgrade to Pro to save a new one.")
         }
         .sheet(item: $paywallTrigger) { trigger in
             PaywallSheet(trigger: trigger)
@@ -264,26 +252,14 @@ struct SkeletonSaveScreen: View {
         if !canApply {
             return
         }
-        if AppSettings.limitProjectSlots && !CustomItems.canSave(name: name) {
+        if let limit = CustomItems.newItemLimitReached() {
             Analytics.event("item_slots_limit_hit", [
                 "location": "save_sheet",
-                "items_count": items.count
+                "items_count": limit.used
             ])
-            paywallTrigger = .customItemSlotsLimit(
-                used: items.count,
-                max: FreeLimits.maxCustomItems,
-                origin: "save"
-            )
+            paywallTrigger = .customItemSlotsLimit(used: limit.used, max: limit.max, origin: "save")
             return
         }
-        if AppSettings.limitProjectSlots, FreeLimits.isEarlyAdopter, CustomItems.usesLastFreeSlot(name: name) {
-            showingLastSlotAlert = true
-            return
-        }
-        saveNewItem()
-    }
-
-    private func saveNewItem() {
         saving = true
         onSaveNew(name)
     }

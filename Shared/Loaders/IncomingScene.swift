@@ -73,20 +73,47 @@ enum ImportOutcome {
     case failed(String)
 }
 
+@MainActor
 enum IncomingFile {
+    // MainActor alone allows another quota check while the first install awaits disk I/O.
+    @MainActor private final class ImportQueue {
+        private var busy = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        func run<T>(_ operation: @MainActor () async throws -> T) async rethrows -> T {
+            if busy {
+                await withCheckedContinuation { waiting.append($0) }
+            }
+            busy = true
+            defer {
+                if waiting.isEmpty {
+                    busy = false
+                } else {
+                    // Keep the slot occupied until the next caller resumes.
+                    waiting.removeFirst().resume()
+                }
+            }
+            return try await operation()
+        }
+    }
+
+    private static let items = ImportQueue()
+    private static let scenes = ImportQueue()
+    private static let packs = ImportQueue()
+
     static func importURL(_ url: URL) async -> ImportOutcome {
         do {
             switch url.pathExtension.lowercased() {
             case CustomItems.ext:
-                try await IncomingItem.importURL(url)
+                try await items.run { try await IncomingItem.importURL(url) }
                 Analytics.event("entry_item")
                 return .imported("Item copied")
             case SceneSaver.ext:
-                try await IncomingScene.importURL(url)
+                try await scenes.run { try await IncomingScene.importURL(url) }
                 Analytics.event("entry_saved")
                 return .imported("Scene copied")
             case InstalledPacks.ext:
-                let pack = try await IncomingPack.importURL(url)
+                let pack = try await packs.run { try await IncomingPack.importURL(url) }
                 Analytics.event("entry_pack")
                 return .imported("Installing \(pack.name), version \(pack.version)")
             default:
@@ -123,7 +150,7 @@ enum IncomingFile {
                     "packs_count": used
                 ])
                 return .limitReached(
-                    .packLimit(used: used, max: max),
+                    .packLimit(used: used, max: max, origin: "import"),
                     fallbackMessage: failure.description
                 )
             }

@@ -67,23 +67,18 @@ enum SavedScenes {
         }
     }
 
-    /// True when saving `rawName` will overwrite an existing file in `savedDirectory()` or when
-    /// the current count of saved scenes is strictly below `maxSlots`.
-    static func canSave(name rawName: String, maxSlots: Int = FreeLimits.maxProjectSlots) -> Bool {
+    static func exists(name rawName: String) -> Bool {
         let normalized = rawName.replacingOccurrences(of: " ", with: "_")
         let dest = SceneSaver.savedDirectory().appendingPathComponent("\(normalized).\(SceneSaver.ext)")
-        if FileManager.default.fileExists(atPath: dest.path) {
-            return true
-        }
-        return collectSaved().count < maxSlots
+        return FileManager.default.fileExists(atPath: dest.path)
     }
 
-    /// True only when a new scene consumes the last free slot. Overwrites never consume a slot.
-    static func usesLastFreeSlot(name rawName: String, maxSlots: Int = FreeLimits.maxProjectSlots) -> Bool {
-        let normalized = rawName.replacingOccurrences(of: " ", with: "_")
-        let dest = SceneSaver.savedDirectory().appendingPathComponent("\(normalized).\(SceneSaver.ext)")
-        return !FileManager.default.fileExists(atPath: dest.path)
-            && collectSaved().count == maxSlots - 1
+    static func canSave(name: String, maxSlots: Int = FreeLimits.maxProjectSlots) -> Bool {
+        exists(name: name) || collectSaved().count < maxSlots
+    }
+
+    static func usesLastFreeSlot(name: String, maxSlots: Int = FreeLimits.maxProjectSlots) -> Bool {
+        !exists(name: name) && collectSaved().count == maxSlots - 1
     }
 
     /// A scene stays in the grid only when its archive has model.xml and a readable thumbnail.

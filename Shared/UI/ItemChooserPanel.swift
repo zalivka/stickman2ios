@@ -323,7 +323,7 @@ struct ItemChooserPanel: View, Equatable {
     private func deletePack(_ name: String) {
         Task {
             do {
-                try InstalledPacks.delete(name)
+                try InstalledPacks.delete(InstalledPacks.file(sysName: name))
                 packs.removeAll { $0.name == name }
                 if case .items(let pack, _, _, _) = level, pack.name == name {
                     level = .packs

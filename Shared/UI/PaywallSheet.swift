@@ -7,11 +7,10 @@ enum PaywallTrigger: Equatable, Identifiable {
     case settings
     case sideMenu
     case lastProjectSlot(max: Int)
-    case lastCustomItemSlot(max: Int, origin: String)
     case exportFramesLimit(sceneFrames: Int, maxFreeFrames: Int)
     case projectSlotsLimit(used: Int, max: Int, origin: String)
     case customItemSlotsLimit(used: Int, max: Int, origin: String)
-    case packLimit(used: Int, max: Int)
+    case packLimit(used: Int, max: Int, origin: String)
 
     var id: String {
         switch self {
@@ -23,16 +22,14 @@ enum PaywallTrigger: Equatable, Identifiable {
             return "side_menu"
         case .lastProjectSlot(let max):
             return "last_project_slot_\(max)"
-        case .lastCustomItemSlot(let max, let origin):
-            return "last_item_slot_\(origin)_\(max)"
         case .exportFramesLimit(let sceneFrames, let maxFreeFrames):
             return "export_\(sceneFrames)_\(maxFreeFrames)"
         case .projectSlotsLimit(let used, let max, let origin):
             return "scenes_\(origin)_\(used)_\(max)"
         case .customItemSlotsLimit(let used, let max, let origin):
             return "items_\(origin)_\(used)_\(max)"
-        case .packLimit(let used, let max):
-            return "packs_\(used)_\(max)"
+        case .packLimit(let used, let max, let origin):
+            return "packs_\(origin)_\(used)_\(max)"
         }
     }
 
@@ -46,16 +43,14 @@ enum PaywallTrigger: Equatable, Identifiable {
             return "side_menu"
         case .lastProjectSlot:
             return "last_project_slot"
-        case .lastCustomItemSlot(_, let origin):
-            return "item_slots_limit_\(origin)"
         case .exportFramesLimit:
             return "export_frames_limit"
         case .projectSlotsLimit(_, _, let origin):
             return "slots_limit_\(origin)"
         case .customItemSlotsLimit(_, _, let origin):
             return "item_slots_limit_\(origin)"
-        case .packLimit:
-            return "pack_limit_import"
+        case .packLimit(_, _, let origin):
+            return origin == "settings" ? "installed_packs_settings" : "pack_limit_\(origin)"
         }
     }
 
@@ -65,7 +60,7 @@ enum PaywallTrigger: Equatable, Identifiable {
             return .exportLength
         case .projectSlotsLimit, .lastProjectSlot:
             return .savedScenes
-        case .customItemSlotsLimit, .lastCustomItemSlot:
+        case .customItemSlotsLimit:
             return .customItems
         case .packLimit:
             return .importedPacks
@@ -77,13 +72,61 @@ enum PaywallTrigger: Equatable, Identifiable {
     fileprivate var title: String {
         switch self {
         case .landing, .settings, .sideMenu: return "Drawing Cartoons PRO"
-        case .lastProjectSlot, .projectSlotsLimit: return "Save more cartoons"
-        case .lastCustomItemSlot: return "Create more custom items"
+        case .lastProjectSlot: return "Last free cartoon slot"
+        case .projectSlotsLimit: return "Save more cartoons"
         case .customItemSlotsLimit: return "Add more custom items"
         case .exportFramesLimit: return "Export your entire cartoon"
         case .packLimit: return "Import more packs"
         }
     }
+
+    fileprivate var restrictionBanner: RestrictionBanner? {
+        switch self {
+        case .landing, .settings, .sideMenu:
+            return nil
+        case .lastProjectSlot(let max):
+            return RestrictionBanner(
+                isWarning: true,
+                text: "1 of \(max) free slots left. Saving or overwriting still works."
+            )
+        case .exportFramesLimit(let sceneFrames, let maxFreeFrames):
+            return RestrictionBanner(
+                isWarning: false,
+                text: "This cartoon has \(sceneFrames) keyframes (free limit: \(maxFreeFrames))."
+            )
+        case .projectSlotsLimit(let used, let max, _):
+            let status = used > max
+                ? "\(used) / \(max) cartoons saved (over free limit)."
+                : "\(used) / \(max) cartoon slots used."
+            return RestrictionBanner(
+                isWarning: false,
+                text: "\(status) Overwrite or delete one."
+            )
+        case .customItemSlotsLimit(let used, let max, let origin):
+            let status = used > max
+                ? "\(used) / \(max) custom items (over free limit)."
+                : "\(used) / \(max) item slots used."
+            let action = origin == "copy" ? "Delete one to copy." : "Overwrite or delete one."
+            return RestrictionBanner(
+                isWarning: false,
+                text: "\(status) \(action)"
+            )
+        case .packLimit(let used, let max, let origin):
+            let status = used > max
+                ? "\(used) / \(max) packs imported (over free limit)."
+                : "\(used) / \(max) pack slots used."
+            let action = origin == "settings" ? "Remove a pack below." : "Remove a pack in Settings."
+            return RestrictionBanner(
+                isWarning: false,
+                text: "\(status) \(action)"
+            )
+        }
+    }
+}
+
+private struct RestrictionBanner {
+    let isWarning: Bool
+    let text: String
 }
 
 private enum BenefitKind: Hashable {
@@ -103,6 +146,77 @@ private struct BenefitRowModel: Identifiable {
     var id: BenefitKind { kind }
 }
 
+/// Imports can finish while a picker is closing or a different sheet is covering
+/// the caller. Resolve the presenter in the originating window, not the app root.
+@MainActor
+final class ImportPaywallPresenter {
+    weak var window: UIWindow?
+
+    struct Anchor: UIViewRepresentable {
+        let presenter: ImportPaywallPresenter
+
+        final class Probe: UIView {
+            weak var presenter: ImportPaywallPresenter?
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                if let window { presenter?.window = window }
+            }
+        }
+
+        func makeUIView(context: Context) -> Probe {
+            let view = Probe()
+            view.presenter = presenter
+            return view
+        }
+
+        func updateUIView(_ view: Probe, context: Context) {}
+    }
+
+    func present(_ trigger: PaywallTrigger, fallback: String) {
+        guard let window, var top = window.rootViewController else {
+            ToastCenter.show(fallback)
+            return
+        }
+        while let next = top.presentedViewController { top = next }
+        if let transition = top.transitionCoordinator, top.isBeingDismissed || top.isBeingPresented {
+            let queued = transition.animate(alongsideTransition: nil) { _ in
+                Task { @MainActor in self.present(trigger, fallback: fallback) }
+            }
+            if queued { return }
+        }
+        guard top.viewIfLoaded?.window === window, !top.isBeingDismissed, !top.isBeingPresented,
+              !(top is UIAlertController), !(top is UIDocumentPickerViewController),
+              !(top is UIHostingController<PaywallSheet>) else {
+            showLimit(fallback, in: window)
+            return
+        }
+        let host = UIHostingController(rootView: PaywallSheet(trigger: trigger))
+        host.modalPresentationStyle = .pageSheet
+        host.preferredContentSize = CGSize(width: 900, height: 560)
+        top.present(host, animated: true)
+        if host.presentingViewController == nil { showLimit(fallback, in: window) }
+    }
+
+    private func showLimit(_ message: String, in window: UIWindow) {
+        let label = UILabel()
+        label.text = message
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.textColor = .white
+        label.backgroundColor = .black.withAlphaComponent(0.9)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        window.addSubview(label)
+        let safe = window.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            label.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -32),
+            label.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -16)
+        ])
+        UIAccessibility.post(notification: .announcement, argument: message)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { label.removeFromSuperview() }
+    }
+}
+
 struct PaywallSheet: View {
     let trigger: PaywallTrigger
     @Environment(\.dismiss) private var dismiss
@@ -119,13 +233,14 @@ struct PaywallSheet: View {
     private var busy: Bool { purchases.isPurchasing || purchases.isRestoring }
 
     private var benefitRows: [BenefitRowModel] {
-        var rows: [BenefitRowModel] = [
-            .init(kind: .exportLength, feature: "Export length", free: "\(FreeLimits.maxExportKeyframes) keyframes"),
-            .init(kind: .savedScenes, feature: "Saved cartoons", free: "\(FreeLimits.maxProjectSlots)"),
-            .init(kind: .customItems,
-                  feature: FreeLimits.limitImportedItems ? "Custom items\n(incl. imports)" : "Items you create",
-                  free: "\(FreeLimits.maxCustomItems)")
-        ]
+        var rows: [BenefitRowModel] = []
+        if let maxFrames = FreeLimits.maxExportKeyframes {
+            rows.append(.init(kind: .exportLength, feature: "Export length", free: "\(maxFrames) keyframes"))
+        }
+        rows.append(.init(kind: .savedScenes, feature: "Saved cartoons", free: "\(FreeLimits.maxProjectSlots)"))
+        rows.append(.init(kind: .customItems,
+                          feature: FreeLimits.isEarlyAdopter ? "Create or copy items" : "Custom items\n(incl. imports)",
+                          free: FreeLimits.isEarlyAdopter ? "Under \(FreeLimits.maxCustomItems) stored" : "\(FreeLimits.maxCustomItems)"))
         if let maxPacks = FreeLimits.maxInstalledPacks {
             rows.append(.init(kind: .importedPacks, feature: "Imported packs", free: "\(maxPacks)"))
         }
@@ -210,8 +325,11 @@ struct PaywallSheet: View {
             fullOffer(compact: true)
             VStack(spacing: 0) {
                 ScrollView {
-                    VStack(spacing: 14) {
+                    VStack(spacing: 10) {
                         heading(compact: true)
+                        if let banner = trigger.restrictionBanner {
+                            restrictionCallout(banner, compact: true)
+                        }
                         comparison(compact: true)
                     }
                 }
@@ -229,9 +347,13 @@ struct PaywallSheet: View {
         VStack(spacing: 0) {
             heading(compact: compact)
                 .padding(.top, compact ? 4 : 18)
-            Spacer(minLength: compact ? 8 : 20)
+            if let banner = trigger.restrictionBanner {
+                restrictionCallout(banner, compact: compact)
+                    .padding(.top, compact ? 6 : 10)
+            }
+            Spacer(minLength: compact ? 8 : 16)
             comparison(compact: compact)
-            Spacer(minLength: compact ? 8 : 20)
+            Spacer(minLength: compact ? 8 : 16)
             checkout
         }
     }
@@ -242,6 +364,29 @@ struct PaywallSheet: View {
             .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 8)
+    }
+
+    private func restrictionCallout(_ banner: RestrictionBanner, compact: Bool) -> some View {
+        let fill = banner.isWarning
+            ? Color(red: 0.24, green: 0.21, blue: 0.15)
+            : Color(red: 0.18, green: 0.14, blue: 0.14)
+        let border = banner.isWarning
+            ? Color(red: 0.90, green: 0.67, blue: 0.22)
+            : Color(red: 0.85, green: 0.22, blue: 0.23)
+        return Text(banner.text)
+            .font(compact ? .caption.weight(.medium) : .footnote.weight(.medium))
+            .foregroundStyle(.white.opacity(0.92))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, compact ? 10 : 12)
+            .padding(.vertical, compact ? 6 : 8)
+            .background(fill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(border, lineWidth: 1.5)
+            )
+            .padding(.horizontal, 8)
+            .accessibilityIdentifier("paywall_restriction_callout")
     }
 
     private func comparison(compact: Bool) -> some View {
@@ -300,12 +445,6 @@ struct PaywallSheet: View {
                     .foregroundStyle(SkeletonChrome.boneNew)
                     .accessibilityIdentifier("paywall_unlocked")
             } else {
-                if purchases.product != nil {
-                    Text("Special launch price")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(Color(red: 0.65, green: 0.84, blue: 1))
-                        .padding(.bottom, 10)
-                }
                 Button {
                     Task { await buy() }
                 } label: {

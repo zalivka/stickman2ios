@@ -100,23 +100,11 @@ nonisolated enum CustomItems {
         return directory().appendingPathComponent("\(systemName).\(ext)")
     }
 
-    /// True when saving `rawName` will overwrite an existing file in `directory()` or when
-    /// the current count of custom items is strictly below `maxSlots`.
-    static func canSave(name rawName: String, maxSlots: Int = FreeLimits.maxCustomItems) -> Bool {
-        let normalized = rawName.replacingOccurrences(of: " ", with: "_")
-        let dest = directory().appendingPathComponent("\(normalized).\(ext)")
-        if FileManager.default.fileExists(atPath: dest.path) {
-            return true
-        }
-        return collect().count < maxSlots
-    }
-
-    /// True only when a new item consumes the last free slot. Overwrites never consume a slot.
-    static func usesLastFreeSlot(name rawName: String, maxSlots: Int = FreeLimits.maxCustomItems) -> Bool {
-        let normalized = rawName.replacingOccurrences(of: " ", with: "_")
-        let dest = directory().appendingPathComponent("\(normalized).\(ext)")
-        return !FileManager.default.fileExists(atPath: dest.path)
-            && collect().count == maxSlots - 1
+    /// All stored items count toward saves and copies. Pre-1.7 imports skip this check.
+    @MainActor static func newItemLimitReached() -> (used: Int, max: Int)? {
+        guard let maxSlots = AppSettings.maxCustomItems else { return nil }
+        let used = collect().count
+        return used >= maxSlots ? (used, maxSlots) : nil
     }
 
     static func item(systemName: String) -> Item? {
@@ -138,7 +126,7 @@ nonisolated enum CustomItems {
         return true
     }
 
-    static func copy(_ item: Item, as rawName: String) throws {
+    @MainActor static func copy(_ item: Item, as rawName: String) throws {
         if !SceneSaver.isGoodFileName(rawName) {
             throw CopyError.illegalName
         }
@@ -147,6 +135,9 @@ nonisolated enum CustomItems {
         let fm = FileManager.default
         if fm.fileExists(atPath: dest.path) {
             throw CopyError.exists
+        }
+        if let limit = newItemLimitReached() {
+            throw CopyError.slotLimitReached(used: limit.used, max: limit.max)
         }
         do {
             try fm.copyItem(at: item.url, to: dest)
@@ -160,6 +151,7 @@ nonisolated enum CustomItems {
     enum CopyError: Error {
         case illegalName
         case exists
+        case slotLimitReached(used: Int, max: Int)
         case failed(String)
     }
 

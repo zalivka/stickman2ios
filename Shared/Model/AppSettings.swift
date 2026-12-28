@@ -280,9 +280,12 @@ enum AppSettings {
         #endif
     }
 
-    /// Cap exported video length to `FreeLimits.maxExportKeyframes` keyframes when monetization is active and user is not Pro.
-    static var limitExportKeyframes: Bool {
-        monetizationEnabled && !isPro
+    static var maxCustomItems: Int? {
+        limitProjectSlots ? FreeLimits.maxCustomItems : nil
+    }
+
+    static var maxExportKeyframes: Int? {
+        monetizationEnabled && !isPro ? FreeLimits.maxExportKeyframes : nil
     }
 
     static func boot() {
