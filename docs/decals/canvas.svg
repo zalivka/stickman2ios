@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="420" viewBox="0 0 960 420">
+  <title>One sword, two layers, two poses</title>
+  <desc>The transparent canvas shares the blade's local axis. A red stain near the tip rotates with the sword. The original sword remains clean.</desc>
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#fff"/><path fill="#dce8ed" d="M0 0h10v10H0zM10 10h10v10H10z"/></pattern>
+    <g id="sword" stroke="#193349" stroke-width="3" stroke-linejoin="round">
+      <path fill="#b5c9d9" d="M0 -23H229L276 0 229 23H0Z"/><path fill="#f9fdff" stroke="none" d="M0 -21H228L271 0H0Z"/>
+      <path fill="#815539" d="M-78 -10H0V10H-78Z"/><path stroke="#efac54" d="M-64 -9l-6 18M-49 -9l-6 18M-34 -9l-6 18M-19 -9l-6 18"/>
+      <path fill="#f2b84c" d="M-10 -41h20v82H-10Z"/><circle cx="-83" r="14" fill="#f2b84c"/>
+    </g>
+    <g id="paint" fill="#b9223d"><path d="M159 -21H228L264 -4Q245 -6 230 9L213 18 206 6 183 13 192 1 158 -3 173 -10Z"/><circle cx="147" cy="6" r="6"/><circle cx="167" cy="16" r="3"/><circle cx="123" cy="-9" r="3"/></g>
+    <g id="axis" fill="#00766f" stroke="#00766f"><path d="M0 0H276" stroke-dasharray="6 5" stroke-width="2"/><circle r="5"/><circle cx="276" r="5"/></g>
+    <g id="result"><use xlink:href="#sword"/><use xlink:href="#paint"/></g>
+  </defs>
+  <rect width="960" height="420" rx="16" fill="#f2f6f9"/><path d="M478 22V398" stroke="#c7d5df"/>
+  <g font-family="Helvetica,Arial,sans-serif" fill="#193349">
+    <g font-size="20" font-weight="bold"><text x="30" y="37">Canvas on the blade bone</text><text x="510" y="37">What the animator sees</text></g>
+    <g font-size="16"><text x="30" y="76">Decal only � checkerboard means transparent</text><text x="30" y="237">Original picture � unchanged</text><text x="510" y="76">Impact</text><text x="510" y="230">Later pose</text></g>
+    <g transform="translate(146 142)"><rect x="-110" y="-50" width="402" height="100" fill="url(#grid)" stroke="#00766f" stroke-dasharray="5 4"/><use xlink:href="#paint"/><use xlink:href="#axis"/></g>
+    <g transform="translate(146 301)"><use xlink:href="#sword"/><use xlink:href="#axis"/></g>
+    <use xlink:href="#result" transform="translate(625 142)"/><use xlink:href="#result" transform="translate(650 325) rotate(-27)"/>
+    <g font-size="16"><text x="30" y="391" fill="#00766f">Dotted line = same bone in both views</text><text x="510" y="391">The stain stays the same distance from the tip.</text></g>
+  </g>
+</svg>
