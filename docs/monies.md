@@ -21,14 +21,14 @@ Tighter free limits for new installs starting in **1.7** while strictly preservi
 
 **Policy rule:** Users whose `firstInstalledVersion < 1.7` keep **everything** they have today, including **unlimited `.atp` pack imports and unlimited `.ati` item imports**.
 
-> **Codebase correction (important!):** In `v1.6` (`commit 1c9bea8`), `Shared/Loaders/IncomingItem.swift:48` already gated `.ati` import against `CustomItems.canSave` (cap 6). Because the policy explicitly grants `< 1.7` users **unlimited `.ati` import**, we must **bypass the slot check in `IncomingItem.importURL` when `FreeLimits.isEarlyAdopter`** (so `< 1.7` users can import unlimited `.ati` files regardless of how many items are in `CustomItems`). Meanwhile, creating/duplicating items inside `SkeletonSaveScreen` / `CustomItemsListScreen` for `< 1.7` stays at their existing 6-slot limit (and creating/duplicating/importing `.ati` for `>= 1.7` shares the new 3-slot limit).
+> Pre-1.7 installs allow creation and copying when fewer than six custom items are stored, including imports. Importing `.ati` files remains unlimited. New free installs share three slots across creation, duplication and `.ati` imports.
 
 | Gate | Early Downloaders (`firstInstalledVersion < 1.7`) | New Installs (`firstInstalledVersion >= 1.7`) | Pro (One-Time Unlock) |
 | :--- | :--- | :--- | :--- |
 | **Export outro logo** | 3s slate | 3s slate | Clean export, no logo |
-| **Export length** | **50** keyframes | **30** keyframes | Unlimited keyframes |
+| **Export length** | Unlimited keyframes | **30** keyframes | Unlimited keyframes |
 | **Saved scene slots** (`.ats` save + import) | **6** scenes | **3** scenes | Unlimited scenes |
-| **Created custom item slots** (save + copy) | **6** items | **3** items | Unlimited custom items |
+| **Created custom item slots** (save + copy) | **6** stored items, including imports | **3** items | Unlimited custom items |
 | **Imported `.ati` items** (`IncomingItem`) | **Unlimited** | Counts toward **3** item slots | Unlimited `.ati` imports |
 | **Imported `.atp` packs** (`IncomingPack`) | **Unlimited** | **3** installed packs | Unlimited `.atp` packs |
 
@@ -39,8 +39,6 @@ Replace static constants (`defaultMaxProjectSlots`, `defaultMaxCustomItems`, `de
 ```swift
 enum FreeLimits {
     static let tightenedLimitsVersion = "1.7"
-    /// Last `CFBundleVersion` shipped in 1.6 (`project.pbxproj` currently has 11).
-    static let lastEarlyAdopterBuildNumber = 11
 
     static var isEarlyAdopter: Bool {
         Records.isEarlyAdopter(before: tightenedLimitsVersion)
@@ -48,8 +46,7 @@ enum FreeLimits {
 
     static var maxProjectSlots: Int { isEarlyAdopter ? 6 : 3 }
     static var maxCustomItems: Int { isEarlyAdopter ? 6 : 3 }
-    static var maxExportKeyframes: Int { isEarlyAdopter ? 50 : 30 }
-    static var limitImportedItems: Bool { !isEarlyAdopter }
+    static var maxExportKeyframes: Int? { isEarlyAdopter ? nil : 30 }
     static var maxInstalledPacks: Int? { isEarlyAdopter ? nil : 3 } // nil = unlimited
 }
 ```
@@ -62,18 +59,11 @@ enum FreeLimits {
 
 ## 2. What To Do With Users Who Already Have > 3 Scenes / Items / Packs
 
-Even with `< 1.7` grandfathered, a free user can legitimately hold more than the cap in three real cases:
-1. **Delete & reinstall / new device:** `UserDefaults` wipes on uninstall, so `Records.firstInstalledVersion` would read `"1.7"` unless recovered from StoreKit `AppTransaction`.
-2. **Pro refund / Family Sharing revocation:** User created 10 scenes, 12 items, and 8 packs while Pro, then entitlement was revoked.
-3. **Device backup restore / `< 1.7` user importing > 6 `.ati` items:** Under the unlimited `.ati` import rule for `< 1.7`, an early adopter may already have 15 `.ati` items in `CustomItems.directory()`.
+A user may have more content than the free limits allow after a PRO refund or Family Sharing revocation.
 
-### 2.1 Preserve `< 1.7` Status Across Reinstalls (`AppTransaction.shared`)
+### 2.1 Free Limits Follow the Local Installation
 
-`Records.firstInstalledVersion` is stored in `UserDefaults`. To keep `< 1.7` users protected even after reinstalling or switching phones:
-- On `Records.boot()`, spawn a background `Task` that checks `try await AppTransaction.shared`.
-- If `.verified(let tx)` and `Int(tx.originalAppVersion) <= FreeLimits.lastEarlyAdopterBuildNumber` (`11`), persist a `records.verifiedEarlyAdopter = true` flag in `UserDefaults` and refresh `Analytics.refreshSuperProperties()`.
-- `Records.isEarlyAdopter(before:)` returns `true` if **either** `firstInstalledVersion < "1.7"` **or** `verifiedEarlyAdopter == true`.
-- Note: `tx.originalAppVersion` on iOS is `CFBundleVersion` (`"10"`, `"11"`), NOT `CFBundleShortVersionString` (`"1.5"`, `"1.6"`). Verify against `project.pbxproj` (`CURRENT_PROJECT_VERSION = 11` for `1.6`) before tagging `1.7` (`12`).
+`Records.boot()` records the current version in `UserDefaults` only when `firstInstalledVersion` is missing or empty. Updates and backups that retain this value preserve the original free limits. A clean reinstall or new device without restored defaults starts fresh. StoreKit restores purchased PRO independently.
 
 ### 2.2 Non-Destructive Over-Cap Behavior (Scenes, Items, Packs)
 
@@ -85,14 +75,13 @@ When `count >= limit` (including `count > limit`, e.g., `5 / 3`):
 | :--- | :--- |
 | **View / open / play / share** existing scenes, items, packs | **Always allowed.** |
 | **Edit & save over** an existing scene (`confirmSave(replacing:)`, same-name overwrite, `saveFromLeave`) | **Always allowed.** `SavedScenes.canSave` checks `fileExists(atPath:)` first. |
-| **Edit & overwrite** an existing custom item (`SkeletonSaveScreen` tap-to-override or same-name) | **Always allowed.** `CustomItems.canSave` checks `fileExists(atPath:)` first. |
+| **Edit & overwrite** an existing custom item (`SkeletonSaveScreen` tap-to-override or same-name) | **Always allowed.** Only new destinations require an item slot. |
 | **Re-install / update** an already-installed `.atp` pack (same `meta.mSysName`) | **Always allowed.** Check `InstalledPacks.contains(meta.mSysName)` first. |
 | **Create new / duplicate / import new** scene, item (for `>= 1.7`), or pack (for `>= 1.7`) | **Blocked -> open `PaywallSheet`** with contextual restriction banner. |
 | **Delete** existing scene, item, or pack | **Always allowed.** Once count drops below `limit`, creating/importing works again. |
 | **Counter badge UI** (`SavedScenesScreen`, `CustomItemsListScreen`, pack list) | Render `"\(count) / \(maxSlots) FREE"` in red when `count >= maxSlots` (`5 / 3 FREE` renders cleanly). |
 
-**Note on `< 1.7` users with unlimited `.ati` imports:**
-- Because `< 1.7` users can import unlimited `.ati` files into `CustomItems.directory()`, they could easily have `12 / 6 FREE` in `CustomItemsListScreen` and still try to save a new hand-drawn item in `SkeletonSaveScreen`. That's fine under the non-destructive rule above: all 12 items stay usable, overwritable, and shareable; saving a *brand new* hand-drawn item shows the paywall (or they can override one). `usesLastFreeSlot` (`count == maxSlots - 1`) returns `false` when `count >= maxSlots`, so no bogus warning fires.
+Pre-1.7 installs show remaining save/copy slots and unlimited imports. At six or more stored items, zero slots remain; existing items stay usable.
 - Consider removing the `"Last Free Slot"` pre-warning alert for `>= 1.7` users (cap = 3): nagging on save #3 and blocking on save #4 is noisy.
 
 ---
@@ -157,9 +146,8 @@ Instead of vague bullets (`"Unlimited export length"`), show **each exact free r
 
 | What's restricted (Free) | What you get with PRO |
 | :--- | :--- |
-| Export up to **50 keyframes** | **Unlimited** export length |
 | **6** saved cartoons | **Unlimited** saved cartoons |
-| **6** created custom items | **Unlimited** custom items |
+| Create or copy with fewer than **6** stored items | **Unlimited** creation and copying |
 | 3s logo at end of video | **Clean video**, no end logo |
 
 **Visual layout in `PaywallSheet` (landscape & compact-height safe):**
@@ -198,11 +186,7 @@ In `Shared/UI/ItemChooserPanel.swift:226-253` and `Shared/Loaders/InstalledPacks
    - Check `if AppSettings.limitProjectSlots && !InstalledPacks.canInstall(sysName: meta.mSysName)` -> throw `IncomingPack.Failure.packLimitReached(used: InstalledPacks.count(), max: limit)`.
    - Failing before `validateUserPack` / `commit` avoids writing a 140 MB temp archive only to reject it.
 3. **Update `IncomingItem.importURL` for the `< 1.7` policy:**
-   - Change line 48 from:
-     `if AppSettings.limitProjectSlots && !CustomItems.canSave(name: name)`
-     to:
-     `if AppSettings.limitProjectSlots && FreeLimits.limitImportedItems && !CustomItems.canSave(name: name)`
-   - This guarantees `< 1.7` users get unlimited `.ati` imports while `>= 1.7` users share the 3-item free limit.
+   - Skip the quota for pre-1.7 imports and overwrites. For new destinations on 1.7+ installs, use `CustomItems.newItemLimitReached()` as for creation and copying.
 4. **Open `PaywallSheet` when any file import hits a limit (don't just flash a 2.5s toast):**
    - Upgrade `IncomingFile.importURL(_:)` from `-> String` to `-> ImportOutcome`:
      ```swift
@@ -225,13 +209,13 @@ Every free-limit alert currently sits *in front* of `PaywallSheet` and leaks use
 
 1. **Export frame limit (`SceneEditorScreen.swift:629-639`):**
    - Currently: 3-button `UIAlertController` with `"Export First 50 Frames"`. 26 of 46 users took the escape hatch or cancelled and never saw `PaywallSheet`.
-   - **Change:** Open `PaywallSheet(trigger: .exportFramesLimit(sceneFrames: scene.frames.count, maxFreeFrames: FreeLimits.maxExportKeyframes))` directly on Export tap.
+   - **Change:** Open the export paywall only when the scene exceeds the active 30-keyframe cap. Early adopters export the entire scene; omit export length from their paywall.
 2. **Saved scene slots full (`SceneEditorScreen.swift:610-617`):**
    - Currently: `"Need More Space?"` alert -> `"Upgrade to Pro"` / `"Cancel"`.
    - **Change:** Open `PaywallSheet(trigger: .projectSlotsLimit(used: savedCount, max: FreeLimits.maxProjectSlots, origin: "save"))` directly.
 3. **Custom item slots full (`SkeletonSaveScreen.swift:105-112`, `CustomItemsListScreen.swift:101-108`):**
    - Currently: `"Need More Space?"` alert -> `"Upgrade to Pro"` / `"Cancel"`.
-   - **Change:** Open `PaywallSheet(trigger: .customItemSlotsLimit(used: items.count, max: FreeLimits.maxCustomItems, origin: ...))` directly.
+   - **Change:** Open the custom-item paywall only if `CustomItems.newItemLimitReached()` returns a usage count and limit.
 
 Because `PaywallSheet` now carries the prominent restriction callout (§3), removing those alerts loses **zero** clarity while dramatically increasing paywall impressions.
 
@@ -296,10 +280,9 @@ Querying all 11 `purchase_failed` (`reason = "error"`) events across 6 distinct 
    - Friendly message for `Product.PurchaseError.purchaseNotAllowed`.
    - `product.purchase(confirmIn:)` on iOS 18.2+.
 2. **Cohort / Grandfathering (`Shared/Model/Records.swift`, `Shared/Model/AppSettings.swift`, `at_elements/App/Analytics.swift`):**
-   - Add `FreeLimits` (`< 1.7`: 50 frames / 6 scenes / 6 created items / unlimited `.ati` import / unlimited `.atp` packs; `>= 1.7`: 30 / 3 / 3 / 3 / 3).
-   - Add async `AppTransaction.shared` check against `lastEarlyAdopterBuildNumber = 11` to survive reinstalls.
+   - Add `FreeLimits` (`< 1.7`: unlimited export length / 6 scenes / 6 custom-item slots for creation and copying / unlimited `.ati` import / unlimited `.atp` packs; `>= 1.7`: 30 / 3 / 3 / 3 / 3).
    - Register `first_installed_version` and `is_early_adopter` super properties in PostHog.
-   - Update `IncomingItem.importURL` to skip the slot limit when `!FreeLimits.limitImportedItems` (`< 1.7`).
+   - Count all stored custom items for creation and duplication. Apply the limit to imports only on 1.7+ installs.
    - Replace hardcoded `AppSettings.defaultMax*` references with `FreeLimits.*`.
    - Add DEBUG cohort switcher in `AppSettingsSheet`.
 3. **Paywall Redesign (`Shared/UI/PaywallSheet.swift` + all callers):**

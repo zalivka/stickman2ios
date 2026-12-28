@@ -85,7 +85,7 @@ For fast UI iteration, open **Product → Scheme → Edit Scheme → Run → Inf
 
 Symptom: `Product.products(for: ["zalivka.animation.pro"])` returns an empty array and logs `[Purchases] loadProduct fetched 0 products: []` on iOS 26 simulators and devices. The same project can work on another OS version. This is not necessarily a product-ID mismatch, an App Store Connect problem, or a failure in `Purchases.swift`.
 
-The working local configuration is [StoreKitConfig.storekit](../StoreKitConfig.storekit). Its product is a `NonConsumable` with product ID `zalivka.animation.pro`. Keep the settings minimal:
+The working local configuration is [StoreKitConfig.storekit](../docs/StoreKitConfig.storekit). Its product is a `NonConsumable` with product ID `zalivka.animation.pro`. Keep the settings minimal:
 
 ```json
 "settings": {

@@ -209,14 +209,9 @@ private struct LandingTopStrip: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                LandingSectionHeader(
-                    autosavedItems.isEmpty ? "Nothing autosaved yet" : "Autosaved",
-                    topPadding: 0
-                )
-                if autosavedItems.isEmpty {
-                    Color.clear.frame(height: 64)
-                } else {
+            if !autosavedItems.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    LandingSectionHeader("Autosaved", topPadding: 0)
                     ScrollView(.horizontal) {
                         HStack(spacing: 4) {
                             ForEach(autosavedItems) { item in
@@ -232,9 +227,10 @@ private struct LandingTopStrip: View {
                     .scrollIndicators(.hidden)
                     .frame(height: 64)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.trailing, 8)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.trailing, 8)
+            Spacer(minLength: 0)
 
             Button(action: onOpenSettings) {
                 HStack(spacing: 0) {
@@ -386,6 +382,11 @@ private struct AutosavedSceneCell: View {
     let item: SavedScenes.Item
 
     var body: some View {
+        base
+            .modifier(DebugAutosaveCleanupMenu(item: item))
+    }
+
+    private var base: some View {
         Color(red: 0x2b / 255, green: 0x2c / 255, blue: 0x38 / 255)
             .overlay {
                 KFImage.dataProvider(SavedSceneThumbProvider(item: item))
@@ -398,3 +399,35 @@ private struct AutosavedSceneCell: View {
             .clipped()
     }
 }
+
+#if DEBUG
+private struct DebugAutosaveCleanupMenu: ViewModifier {
+    let item: SavedScenes.Item
+
+    func body(content: Content) -> some View {
+        content.contextMenu {
+            Button("Delete", role: .destructive) { delete([item.url]) }
+            Button("Clear all autosaves", role: .destructive) {
+                let dir = SceneAutosaver.directory()
+                let files = (try? FileManager.default.contentsOfDirectory(
+                    at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
+                )) ?? []
+                delete(files.filter { $0.pathExtension.lowercased() == SceneSaver.ext })
+            }
+        }
+    }
+
+    private func delete(_ urls: [URL]) {
+        for url in urls {
+            try? FileManager.default.removeItem(at: url)
+        }
+        NotificationCenter.default.post(name: .savedScenesDidChange, object: nil)
+    }
+}
+#else
+private struct DebugAutosaveCleanupMenu: ViewModifier {
+    let item: SavedScenes.Item
+
+    func body(content: Content) -> some View { content }
+}
+#endif

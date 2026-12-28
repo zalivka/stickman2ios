@@ -39,7 +39,7 @@ Use characters, weapons, props, and effects, or paint a background.
 Save the finished movie to Photos.
 
 **Free Version & PRO Unlock**
-Try every animation tool, pack, and editor feature for free (up to 6 saved projects, 6 custom items, and video exports up to 50 keyframes with an end slate). Upgrade with a single one-time purchase to unlock unlimited saved projects, unlimited custom items, unlimited export length, and clean video exports with no end logo.
+New free installs include 3 saved projects, 3 custom items, 3 imported packs, and video exports up to 30 keyframes with an end logo. If you’re updating from before 1.7, you can import unlimited custom items and export videos of any length for free. You can create or copy items while you have fewer than six stored, including imports. A one-time PRO purchase removes the end logo and unlocks unlimited projects, custom items, imported packs, and export length.
 
 No account. The app runs in landscape.
 
@@ -59,7 +59,12 @@ drawingcartoonsltd@gmail.com
 
 ## What's New
 
-First release.
+Version 1.7
+- Tighter free limits for new installs; existing users keep their previous free limits.
+- New interactive paywall preview.
+- Background color effects and improved motion tween editing.
+- Frame bar minimap with long-press scrubbing and color-coded frames.
+- Safer scene saves, improved pack management, redesigned export ending, and BonePaper drawing improvements.
 
 ## Age rating
 
