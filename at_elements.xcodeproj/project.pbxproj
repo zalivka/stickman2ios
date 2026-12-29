@@ -98,6 +98,7 @@
 				demo,
 				packs,
 				testdata,
+				tutorials,
 			);
 			path = at_elements;
 			sourceTree = "<group>";

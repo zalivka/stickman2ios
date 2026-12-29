@@ -8,6 +8,13 @@ enum XMLWrite {
         " \(name)=\"\(escape(value))\""
     }
 
+    static func rotationLimits(_ limits: RotationLimits?) -> String {
+        var xml = ""
+        if let minimum = limits?.minimum { xml += attr("minRotation", String(Double(minimum))) }
+        if let maximum = limits?.maximum { xml += attr("maxRotation", String(Double(maximum))) }
+        return xml
+    }
+
     static func escape(_ value: String) -> String {
         var out = ""
         out.reserveCapacity(value.count)

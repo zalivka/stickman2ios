@@ -38,7 +38,7 @@ struct SkeletonScreen: View {
     @State private var editSession = SkeletonEditSession()
     @State private var canUndo = false
     @State private var canRedo = false
-    @State private var pointProps: PointPropsEdit?
+    @State private var pointProps: StickmanPoint?
     @State private var boneSplit: BoneSplitDraft?
     @Environment(\.dismiss) private var dismiss
 
@@ -307,21 +307,9 @@ struct SkeletonScreen: View {
             .presentationBackground(.clear)
             .analyticsScreen("bonepaper_draw")
         }
-        .sheet(item: $pointProps) { draft in
-            EditPointDialog(
-                isBase: draft.isBase,
-                attachable: draft.attachable,
-                fixed: draft.fixed,
-                stretchable: draft.stretchable,
-                canStretch: draft.canStretch
-            ) { attachable, fixed, stretchable in
-                // Android keeps the stored flag while the checkbox is disabled.
-                applyPointProps(
-                    id: draft.pointId,
-                    attachable: attachable,
-                    fixed: fixed,
-                    stretchable: draft.canStretch ? stretchable : nil
-                )
+        .sheet(item: $pointProps) { point in
+            if let unit = optionalUnit {
+                EditPointDialog(unit: unit, point: point, onApply: applyPointProps)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -436,17 +424,6 @@ struct SkeletonScreen: View {
     /// Present-attempt marker: existence means the fatal preview guards already passed.
     private struct PreviewTicket: Identifiable {
         let id = UUID()
-    }
-
-    private struct PointPropsEdit: Identifiable {
-        var id: Int { pointId }
-        let pointId: Int
-        let isBase: Bool
-        let attachable: Attachable
-        let fixed: Bool
-        let stretchable: Bool
-        /// False for the base and for points on a kinematic chain (Android `EditPointDialog`).
-        let canStretch: Bool
     }
 
     private func openBonePaper() {
@@ -920,35 +897,32 @@ struct SkeletonScreen: View {
         guard let point = unit.point(optionalId: id) else {
             return
         }
-        pointProps = PointPropsEdit(
-            pointId: id,
-            isBase: point.isBase,
-            attachable: point.attachable,
-            fixed: point.fixed,
-            stretchable: point.stretchable,
-            canStretch: !point.isBase && !unit.kinematicChainPointIds().contains(id)
-        )
+        pointProps = point
     }
 
-    private func applyPointProps(
-        id: Int,
-        attachable: Attachable,
-        fixed: Bool,
-        stretchable: Bool?
-    ) {
+    private func applyPointProps(_ draft: StickmanPoint) {
         guard var unit = optionalUnit else {
             bail("point props with no unit")
             return
         }
-        prepareUndo()
+        let before = unit.stretchConflicts().count
         do {
-            try unit.applyPointProps(id: id, attachable: attachable, fixed: fixed, stretchable: stretchable)
+            let old = try unit.point(id: draft.id)
+            try unit.applyPointProps(draft)
+            let new = try unit.point(id: draft.id)
+            guard old.attachable != new.attachable || old.fixed != new.fixed ||
+                    old.stretchable != new.stretchable || old.kinematicStart != new.kinematicStart ||
+                    old.kinematicStop != new.kinematicStop || old.kinematicStartUp != new.kinematicStartUp else { return }
         } catch {
             bail(error)
             return
         }
+        prepareUndo()
         writeUnit(unit)
         layerEpoch += 1
+        if unit.stretchConflicts().count > before {
+            showToast("Saving will turn off stretch on kinematic bones.")
+        }
     }
 
     private func deleteSelected() {
@@ -1117,9 +1091,12 @@ struct SkeletonScreen: View {
             bail("preview with no unit")
             return AnyView(Color.clear)
         }
+        // Preview the same stretch flags that would be saved, without changing the draft.
+        var preview = frame.units[0]
+        preview.clearStretch(on: preview.stretchConflicts())
         return AnyView(
             SkeletonPreviewScreen(
-                unit: frame.units[0],
+                unit: preview,
                 assets: assets,
                 sceneWidth: scene.width,
                 sceneHeight: scene.height
@@ -1236,18 +1213,10 @@ struct SkeletonScreen: View {
             bail("save with no unit")
             return
         }
-        var unit = frame.units[0]
-        // Android `SkeletonActivity.doSave`: IK wins over stretch, so covered flags never
-        // reach the saved item — and the editor must show the same thing.
-        if unit.clearStretchableOnKinematicChain() {
-            writeUnit(unit)
-            layerEpoch += 1
-            guard let refreshed = optionalUnit else {
-                bail("save after clearing stretchable flags lost the unit")
-                return
-            }
-            unit = refreshed
-        }
+        var snapshot = frame.units[0]
+        let conflicts = snapshot.stretchConflicts()
+        snapshot.clearStretch(on: conflicts)
+        let unit = snapshot
         let bonesCount = unit.edges.count
         let hasBonePaperArt = assets.hasBonePaperArt(unitName: unit.name)
         let source = sourceZip
@@ -1271,6 +1240,15 @@ struct SkeletonScreen: View {
                 return
             }
             DispatchQueue.main.async {
+                // Saving runs in the background. Never replace edits made since the snapshot.
+                if !conflicts.isEmpty, var live = optionalUnit {
+                    let remaining = conflicts.intersection(live.stretchConflicts())
+                    if !remaining.isEmpty {
+                        live.clearStretch(on: remaining)
+                        writeUnit(live)
+                        layerEpoch += 1
+                    }
+                }
                 Analytics.event("custom_item_saved", [
                     "is_new": isNew,
                     "bones_count": bonesCount,

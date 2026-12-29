@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// Android `dialog_unit_advanced` — unit number only.
 struct AdvancedUnitSheet: View {
     var currentNumber: Int
-    var onApply: (Int) -> Bool
+    var onApply: (Int, Bool) -> Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var number: Int
+    @State private var allBones: Bool
 
-    init(currentNumber: Int, onApply: @escaping (Int) -> Bool) {
+    init(currentNumber: Int, allBones: Bool, onApply: @escaping (Int, Bool) -> Bool) {
+        _allBones = State(initialValue: allBones)
         let clamped = min(max(currentNumber, 0), 9)
         if clamped != currentNumber {
             assertionFailure("AdvancedUnitSheet number \(currentNumber) out of 0...9 — clamped")
@@ -27,6 +28,17 @@ struct AdvancedUnitSheet: View {
                         .font(.system(size: 16))
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
+                    Toggle(isOn: $allBones) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Kinematics on all bones")
+                                .foregroundStyle(.white)
+                            Text("Applies to every copy of this item in all frames.")
+                                .font(.footnote)
+                                .foregroundStyle(SkeletonChrome.toolLabel)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .tint(SkeletonChrome.boneNew)
                     sectionTitle("Number")
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
                         ForEach(0..<10, id: \.self) { value in
@@ -56,7 +68,7 @@ struct AdvancedUnitSheet: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
-                    if onApply(number) {
+                    if onApply(number, allBones) {
                         dismiss()
                     }
                 } label: {

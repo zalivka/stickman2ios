@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Прикрепление</title>
+  <style>
+    :root {
+      --bg: #14151c;
+      --card: #1e1f29;
+      --border: #2e3040;
+      --text: #eceff4;
+      --muted: #a6accd;
+      --accent: #00e5ff;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 20px 16px 40px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.55;
+      font-size: 16px;
+    }
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 22px;
+      margin: 0 0 16px;
+      color: #ffffff;
+    }
+    .point-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+    }
+    .point-row img {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+    }
+    .illustration {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 14px auto;
+      border-radius: 8px;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 20px 0;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Прикрепление</h1>
+
+    <div class="point-row">
+      <img src="master.png" alt="Главная точка">
+      <div><strong>«Главная» точка</strong> — другой предмет может быть прикреплён к этой точке.</div>
+    </div>
+
+    <div class="point-row">
+      <img src="slave.png" alt="Подчинённая точка">
+      <div><strong>«Подчинённая» точка</strong> — может быть применено к корневой точке предмета, даёт возможность прикрепить этот предмет к другому (например, меч к руке).</div>
+    </div>
+
+    <img class="illustration" src="ms1.png" alt="Пример прикрепления 1">
+    <img class="illustration" src="ms2.png" alt="Пример прикрепления 2">
+
+    <hr>
+
+    <div class="point-row">
+      <div><strong>«Невидимая»</strong> — точку нельзя захватить.</div>
+    </div>
+  </main>
+</body>
+</html>

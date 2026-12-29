@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-110 0 810 460" width="810" height="460">
+  <g fill="#ff883d" stroke="#111318" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(337 203) scale(1.32) translate(-337 -203)" stroke-width="8">
+    <path id="body" d="M121 191 Q152 167 196 177 Q218 183 240 179 C268 177 298 162 322 174 Q350 183 344 222 Q349 241 325 265 L333 313 Q332 337 341 365 L318 369 L300 367 Q293 344 294 326 L282 270 Q263 268 244 276 Q218 282 179 269 L172 313 Q166 329 165 371 Q143 374 125 367 L135 303 L137 253 Q110 238 121 191Z"/>
+    <g id="head">
+      <path d="M51 175 Q54 153 68 141 L63 91 Q85 108 102 129 Q118 125 129 132 L178 97 Q178 126 165 158 C197 211 159 248 106 243 Q57 242 51 217 Q35 214 34 189Z"/>
+      <path fill="#ffb7a0" stroke="none" d="M77 138 L73 111 L92 131Z M141 139 L166 118 L157 153Z"/>
+      <path fill="#fff1d7" stroke="none" d="M38 191 Q76 175 91 205 Q94 221 71 229 L56 216 Q39 210 38 191Z"/>
+      <path fill="#111318" stroke="none" d="M29 187 Q37 183 52 187 L43 199 Q29 196 29 187Z M72 157 Q88 151 86 178 Q70 186 72 157Z"/>
+      <path fill="none" stroke-width="5" d="M43 195 Q49 217 68 200 M86 192 L130 180 M89 201 L135 202 M85 209 L119 222 M47 180 L18 171 M39 202 L15 206"/>
+    </g>
+    </g>
+  </g>
+  <g transform="translate(-24 -34) rotate(4 337 203)">
+    <g id="tail" fill="#ff883d" stroke="#111318" stroke-width="9" stroke-linejoin="round">
+      <path id="link1" d="M321 217 Q304 195 328 181 L400 163 Q424 157 428 180 Q431 200 409 206 L343 225 Q327 228 321 217Z"/>
+      <path id="link2" fill="#fff" d="M390 202 Q374 186 390 170 L442 119 Q460 107 475 126 Q488 141 469 158 L421 202 Q405 215 390 202Z"/>
+      <path id="link3" d="M439 129 L470 65 Q481 48 500 56 Q522 65 509 88 L477 151 Q467 167 447 157 Q431 148 439 129Z"/>
+      <path id="link4" fill="#fff" d="M484 54 Q520 40 557 34 C583 29 596 68 566 77 L497 97 Q474 101 469 81 Q464 61 484 54Z"/>
+      <path id="link5" d="M574 37 Q592 49 610 53 L604 60 Q633 61 650 83 L640 84 L657 105 L637 102 L640 117 Q606 115 590 95 L590 105 L549 74 Q530 62 543 43 Q553 28 574 37Z"/>
+    </g>
+    <g id="bones" stroke="#111318" fill="#ff69b4" stroke-width="4">
+      <path d="M337 203 L405 185 458 139 490 75 560 55 621 91" fill="none" stroke="#ff69b4" stroke-linejoin="round"/>
+      <circle cx="337" cy="203" r="11" stroke="white"/>
+      <circle cx="405" cy="185" r="8"/>
+      <circle cx="458" cy="139" r="8"/>
+      <circle cx="490" cy="75" r="8"/>
+      <circle cx="560" cy="55" r="8"/>
+      <circle cx="621" cy="91" r="12"/>
+    </g>
+  </g>
+</svg>

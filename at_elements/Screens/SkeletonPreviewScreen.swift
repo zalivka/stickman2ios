@@ -35,7 +35,8 @@ struct SkeletonPreviewScreen: View {
                 canvasPane: canvasPane,
                 mode: .editor,
                 stretchHold: $stretchHold,
-                onMessage: { ToastCenter.show($0) }
+                onMessage: { ToastCenter.show($0) },
+                onEditError: { ToastCenter.show($0.localizedDescription) }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 

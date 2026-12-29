@@ -478,11 +478,15 @@ enum SceneXML {
         if let name = point.semanticName {
             xml += XMLWrite.attr("name", name)
         }
+        xml += XMLWrite.rotationLimits(point.rotationLimits)
         if point.kinematicStart {
             xml += XMLWrite.attr("kinstart", "true")
         }
         if point.kinematicStop {
             xml += XMLWrite.attr("kinstop", "true")
+        }
+        if point.kinematicStartUp {
+            xml += XMLWrite.attr("kinstartup", "true")
         }
         if point.stretchable {
             xml += XMLWrite.attr("stretchable", "true")
@@ -891,6 +895,9 @@ enum SceneXML {
             var stretchable = false
             var kinStart = false
             var kinStop = false
+            var kinStartUp = false
+            var minRotation: String?
+            var maxRotation: String?
 
             var p = start
             while p < gt {
@@ -962,9 +969,16 @@ enum SceneXML {
                             let other = Self.unescapeXML(valStart, valLen)
                             throw SceneLoadError(message: "SceneLoader point \(idOpt ?? -1) unknown attachable '\(other)'")
                         }
+                    } else if nameStart[0] == 107 && nameStart[1] == 105 && nameStart[2] == 110 && nameStart[3] == 115 && nameStart[4] == 116 && nameStart[5] == 97 && nameStart[6] == 114 && nameStart[7] == 116 && nameStart[8] == 117 && nameStart[9] == 112 { // kinstartup
+                        kinStartUp = (valLen == 4 && valStart[0] == 116 && valStart[1] == 114 && valStart[2] == 117 && valStart[3] == 101)
                     }
                 case 11:
-                    if nameStart[0] == 115 && nameStart[1] == 116 && nameStart[2] == 114 && nameStart[3] == 101 && nameStart[4] == 116 && nameStart[5] == 99 && nameStart[6] == 104 && nameStart[7] == 97 && nameStart[8] == 98 && nameStart[9] == 108 && nameStart[10] == 101 { // stretchable
+                    if nameStart[0] == 109 { // minRotation, maxRotation
+                        let key = String(decoding: UnsafeBufferPointer(start: nameStart, count: nameLen), as: UTF8.self)
+                        let value = String(decoding: UnsafeBufferPointer(start: valStart, count: valLen), as: UTF8.self)
+                        if key == "minRotation" { minRotation = value }
+                        if key == "maxRotation" { maxRotation = value }
+                    } else if nameStart[0] == 115 && nameStart[1] == 116 && nameStart[2] == 114 && nameStart[3] == 101 && nameStart[4] == 116 && nameStart[5] == 99 && nameStart[6] == 104 && nameStart[7] == 97 && nameStart[8] == 98 && nameStart[9] == 108 && nameStart[10] == 101 { // stretchable
                         stretchable = (valLen == 4 && valStart[0] == 116 && valStart[1] == 114 && valStart[2] == 117 && valStart[3] == 101)
                     }
                 default:
@@ -1019,7 +1033,9 @@ enum SceneXML {
                 fixed: fixed,
                 stretchable: !isBase && stretchable,
                 kinematicStart: kinStart,
-                kinematicStop: kinStop
+                kinematicStop: kinStop,
+                kinematicStartUp: kinStartUp,
+                rotationLimits: try RotationLimits(minimum: minRotation, maximum: maxRotation, pointID: id)
             )
         }
 

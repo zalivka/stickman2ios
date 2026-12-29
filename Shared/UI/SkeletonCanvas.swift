@@ -668,6 +668,8 @@ struct SkeletonCanvas: View {
         let selectedId = selectedPointId.wrappedValue
         let selectedEdge = selectedId.flatMap { drawn.upperEdge(of: $0) }
         let normalColor = dim ? Self.onionSkeletonColor : AppSettings.color(fromRGB: skeletonColorRGB)
+        let ik = bones || mode == .editor ? PoseKinematics(drawn, context: bones ? .skeleton : .pose) : nil
+        let chainColor = AppSettings.color(fromRGB: 0xFF69B4)
         for edge in drawn.edges {
             guard let from = drawn.point(optionalId: edge.from), let to = drawn.point(optionalId: edge.to) else { continue }
             var path = Path()
@@ -677,9 +679,11 @@ struct SkeletonCanvas: View {
             let edgeColor: Color
             if dim {
                 edgeColor = Self.onionSkeletonColor
+            } else if ik?.activatesBone(endingAt: edge.to) == true {
+                edgeColor = chainColor
             } else if isSelected {
                 edgeColor = Self.boneSelected
-            } else if drawn.point(optionalId: edge.to)?.stretchable == true {
+            } else if to.stretchable {
                 edgeColor = Self.boneStretchable
             } else if bones {
                 edgeColor = structureLocked ? Self.boneUneditable : Self.boneCommon
@@ -701,6 +705,8 @@ struct SkeletonCanvas: View {
             let color: Color
             if dim {
                 color = Self.onionSkeletonColor
+            } else if ik?.covered.contains(point.id) == true {
+                color = chainColor
             } else if isSelected {
                 color = Self.boneSelected
             } else if point.stretchable {
@@ -712,9 +718,17 @@ struct SkeletonCanvas: View {
             }
             let radius: CGFloat
             if bones {
-                radius = isSelected ? Self.boneNodeRadius * 1.5 : Self.boneNodeRadius
+                let marker = !point.isBase && (point.kinematicStart || point.kinematicStop || point.kinematicStartUp)
+                radius = Self.boneNodeRadius * (marker ? 1.5 : 1)
+                if isSelected && !point.isBase {
+                    context.stroke(
+                        Path(ellipseIn: Self.square(around: center, radius: radius + 3)),
+                        with: .color(Self.boneSelected), lineWidth: 2
+                    )
+                }
             } else {
-                radius = point.isBase ? Self.baseNodeRadius : Self.nodeRadius
+                let marker = mode == .editor && (ik?.starts.contains(point.id) == true || point.kinematicStop || point.kinematicStartUp)
+                radius = (point.isBase ? Self.baseNodeRadius : Self.nodeRadius) * (marker ? 1.5 : 1)
             }
             context.fill(Path(ellipseIn: Self.square(around: center, radius: radius)), with: .color(color))
             if bones, point.isBase {
@@ -918,7 +932,8 @@ struct SkeletonCanvas: View {
         guard mode == .editor, stretchHoldFlag, let name = selectedUnitName.wrappedValue else { return }
         guard let held = unitsToDraw.first(where: { $0.name == name }) else { return }
         let radius = StickmanUnit.exposeMarkerRadius
-        for point in held.points where point.stretchable && !point.kinematicStart && !point.isBase {
+        let ik = PoseKinematics(held)
+        for point in held.points where ik.canStretch(point) {
             let center = layout.screenPoint(x: point.x, y: point.y)
             context.fill(
                 Path(ellipseIn: Self.square(around: center, radius: radius)),
@@ -1427,12 +1442,8 @@ struct SkeletonCanvas: View {
                         dragRef.touchOffsetY = 0
                     }
                 }
-                dragRef.stretching = false
-                if mode == .editor, stretchHoldFlag, let id = dragRef.nodeId,
-                   let point = liveUnit.point(optionalId: id),
-                   point.stretchable, !point.isBase, !point.kinematicStart {
-                    dragRef.stretching = true
-                }
+                // Capture intent only. Each selected frame resolves IK before stretch.
+                dragRef.stretching = mode == .editor && stretchHoldFlag
                 dragRef.panning = allowsSceneMovements && dragRef.nodeId == nil
                 if mode == .skeleton {
                     selectedPointId.wrappedValue = dragRef.nodeId
@@ -1527,13 +1538,10 @@ struct SkeletonCanvas: View {
                 return
             }
             do {
-                if dragRef.stretching {
-                    // Android `PointManipulator.stretchMove` — no rotation about the parent.
-                    try liveUnit.stretchMove(id: id, destX: destX, destY: destY)
-                } else if mode == .skeleton {
+                if mode == .skeleton {
                     try liveUnit.movePointAndDescendants(id: id, destX: destX, destY: destY)
                 } else {
-                    try liveUnit.drag(id: id, destX: destX, destY: destY)
+                    try liveUnit.drag(id: id, destX: destX, destY: destY, stretch: dragRef.stretching)
                 }
             } catch {
                 onEditError?(error)
@@ -1568,7 +1576,7 @@ struct SkeletonCanvas: View {
             return false
         }
         guard let point = hit.unit.point(optionalId: hit.pointId),
-              point.stretchable, !point.isBase, !point.kinematicStart
+              PoseKinematics(hit.unit).canStretch(point)
         else {
             return false
         }

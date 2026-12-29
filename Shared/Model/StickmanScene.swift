@@ -30,6 +30,8 @@ struct StickmanPoint: Identifiable {
     var stretchable: Bool = false
     var kinematicStart: Bool = false
     var kinematicStop: Bool = false
+    var kinematicStartUp: Bool = false
+    var rotationLimits: RotationLimits? = nil
 }
 
 struct StickmanEdge {
@@ -160,26 +162,22 @@ struct StickmanUnit {
         try link()
     }
 
-    /// Android `EditPointDialog` Apply: attachable + invisible (`fixed`) + stretchable.
-    /// Slave is base-only. `stretchable == nil` keeps the stored flag (Android keeps it
-    /// while the checkbox is disabled by kinematics).
-    mutating func applyPointProps(
-        id: Int,
-        attachable: Attachable,
-        fixed: Bool,
-        stretchable: Bool?
-    ) throws {
-        guard let index = points.firstIndex(where: { $0.id == id }) else {
-            throw SceneLoadError(message: "StickmanUnit '\(name)' missing point \(id)")
+    mutating func applyPointProps(_ draft: StickmanPoint) throws {
+        guard let index = points.firstIndex(where: { $0.id == draft.id }) else {
+            throw SceneLoadError(message: "StickmanUnit '\(name)' missing point \(draft.id)")
         }
         let isBase = points[index].isBase
-        if attachable == .slave && !isBase {
-            throw SceneLoadError(message: "StickmanUnit '\(name)' slave only on base, got point \(id)")
+        if draft.attachable == .slave && !isBase {
+            throw SceneLoadError(message: "StickmanUnit '\(name)' slave only on base, got point \(draft.id)")
         }
-        points[index].fixed = isBase ? false : fixed
-        points[index].attachable = attachable
-        if let stretchable {
-            points[index].stretchable = !isBase && stretchable
+        points[index].attachable = draft.attachable
+        guard !isBase else { return }
+        points[index].fixed = draft.fixed
+        points[index].kinematicStart = draft.kinematicStart
+        points[index].kinematicStop = !draft.kinematicStart && draft.kinematicStop
+        points[index].kinematicStartUp = !draft.kinematicStart && !draft.kinematicStop && draft.kinematicStartUp
+        if !PoseKinematics(self, context: .skeleton).blocksAuthoredStretch(at: draft.id) {
+            points[index].stretchable = draft.stretchable
         }
     }
 
@@ -262,39 +260,15 @@ struct StickmanUnit {
         return result
     }
 
-    /// Android `EditUnit.collectKinematicChainPoints`: every point covered by a
-    /// Start → Stop/Base/fixed segment, inclusive of both ends.
-    func kinematicChainPointIds() -> Set<Int> {
-        var chain: Set<Int> = []
-        let byId = Dictionary(uniqueKeysWithValues: points.map { ($0.id, $0) })
-        for start in points where start.kinematicStart && !start.isBase {
-            var current: StickmanPoint? = start
-            while let point = current, !point.isBase {
-                chain.insert(point.id)
-                guard let parentId = point.parentId, let parent = byId[parentId] else {
-                    break
-                }
-                chain.insert(parent.id)
-                if parent.isBase || parent.kinematicStop || parent.fixed {
-                    break
-                }
-                current = parent
-            }
-        }
-        return chain
+    func stretchConflicts() -> Set<Int> {
+        let ik = PoseKinematics(self, context: .skeleton)
+        return Set(points.lazy.filter { $0.stretchable && ik.blocksAuthoredStretch(at: $0.id) }.map(\.id))
     }
 
-    /// Android `EditUnit.clearStretchableCoveredByKinematics`. IK wins over stretch, so a
-    /// point on a kinematic chain must not carry the flag into a saved item.
-    /// - Returns: true when any flag was cleared.
-    mutating func clearStretchableOnKinematicChain() -> Bool {
-        let chain = kinematicChainPointIds()
-        var cleared = false
-        for index in points.indices where chain.contains(points[index].id) && points[index].stretchable {
+    mutating func clearStretch(on ids: Set<Int>) {
+        for index in points.indices where ids.contains(points[index].id) {
             points[index].stretchable = false
-            cleared = true
         }
-        return cleared
     }
 
     mutating func translateAll(dx: CGFloat, dy: CGFloat) {
@@ -355,10 +329,17 @@ struct StickmanUnit {
         }
     }
 
-    mutating func drag(id: Int, destX: CGFloat, destY: CGFloat) throws {
+    mutating func drag(id: Int, destX: CGFloat, destY: CGFloat, stretch: Bool) throws {
         let grabbed = try point(id: id)
         if grabbed.isBase {
             translateAll(dx: destX - grabbed.x, dy: destY - grabbed.y)
+            return
+        }
+        let ik = PoseKinematics(self)
+        if let chain = try ik.chain(to: grabbed, in: self) {
+            try solveKinematics(chain: chain, target: CGPoint(x: destX, y: destY))
+        } else if stretch && ik.canStretch(grabbed) {
+            try stretchMove(id: id, destX: destX, destY: destY)
         } else {
             try rotateAroundParent(id: id, destX: destX, destY: destY)
         }

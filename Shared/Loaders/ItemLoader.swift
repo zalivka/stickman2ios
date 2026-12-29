@@ -606,11 +606,15 @@ enum ModelXML {
         if point.fixed {
             xml += XMLWrite.attr("fixed", "true")
         }
+        xml += XMLWrite.rotationLimits(point.rotationLimits)
         if point.kinematicStart {
             xml += XMLWrite.attr("kinstart", "true")
         }
         if point.kinematicStop {
             xml += XMLWrite.attr("kinstop", "true")
+        }
+        if point.kinematicStartUp {
+            xml += XMLWrite.attr("kinstartup", "true")
         }
         if point.stretchable {
             xml += XMLWrite.attr("stretchable", "true")
@@ -682,6 +686,13 @@ enum ModelXML {
                 fail(parser, "ItemLoader point \(id) missing y")
                 return
             }
+            let limits: RotationLimits?
+            do {
+                limits = try RotationLimits(minimum: attributes["minRotation"], maximum: attributes["maxRotation"], pointID: id)
+            } catch {
+                fail(parser, "ItemLoader \(error)")
+                return
+            }
             let isBase = attributes["base"] == "true"
             let parentId: Int?
             if isBase {
@@ -715,7 +726,9 @@ enum ModelXML {
                     fixed: attributes["fixed"] == "true",
                     stretchable: !isBase && attributes["stretchable"] == "true",
                     kinematicStart: attributes["kinstart"] == "true",
-                    kinematicStop: attributes["kinstop"] == "true"
+                    kinematicStop: attributes["kinstop"] == "true",
+                    kinematicStartUp: attributes["kinstartup"] == "true",
+                    rotationLimits: limits
                 )
             )
         }

@@ -628,9 +628,11 @@ struct SceneEditorScreen: View {
         }
         .sheet(isPresented: $showingAdvanced) {
             if let selectedUnit {
-                AdvancedUnitSheet(currentNumber: UnitName.numberOrNil(selectedUnit.name) ?? 0) { number in
-                    applyUnitNumber(number)
-                }
+                AdvancedUnitSheet(
+                    currentNumber: UnitName.numberOrNil(selectedUnit.name) ?? 0,
+                    allBones: selectedUnit.hasKinematicsOnAllBones,
+                    onApply: applyUnitSettings
+                )
             }
         }
         .sheet(isPresented: $showingSetText) {
@@ -1360,38 +1362,43 @@ struct SceneEditorScreen: View {
         }
     }
 
-    /// Android `AdvancedUnitProperties` number picker. Returns false when the number is taken.
-    private func applyUnitNumber(_ number: Int) -> Bool {
-        guard let oldName = selectedUnitName else {
-            assertionFailure("SceneEditorScreen unit number without selected unit")
+    /// Stage the range rename and timeline-wide IK change together so a collision applies neither.
+    private func applyUnitSettings(_ number: Int, allBones: Bool) -> Bool {
+        guard let selectedUnit else {
+            assertionFailure("SceneEditorScreen settings without selected unit")
             return false
         }
+        let oldName = selectedUnit.name
         let newName: String
         do {
             newName = try UnitName.withNumber(oldName, number)
-        } catch {
-            bail(error)
-            return false
-        }
-        if newName == oldName {
-            return true
-        }
-        for frameIndex in rearrangeFrames {
-            let units = scene.frames[frameIndex].units
-            if units.contains(where: { $0.name == oldName }) && units.contains(where: { $0.name == newName }) {
-                showToast("Number \(number) already used on a frame")
-                return false
+            let toggle = selectedUnit.hasKinematicsOnAllBones != allBones
+            guard toggle || newName != oldName else { return true }
+            var frames = scene.frames
+            if newName != oldName {
+                for i in rearrangeFrames where frames[i].units.contains(where: { $0.name == oldName }) {
+                    if frames[i].units.contains(where: { $0.name == newName }) {
+                        showToast("Number \(number) already used on a frame")
+                        return false
+                    }
+                    try frames[i].renameUnit(from: oldName, to: newName)
+                }
             }
-        }
-        do {
+            if toggle {
+                let baseName = UnitAssets.removeNumber(oldName)
+                for i in frames.indices {
+                    for j in frames[i].units.indices where UnitAssets.removeNumber(frames[i].units[j].name) == baseName {
+                        try frames[i].units[j].setKinematicsOnAllBones(allBones)
+                    }
+                }
+            }
             try undo.commitTimeline(from: scene)
-            for frameIndex in rearrangeFrames where scene.frames[frameIndex].units.contains(where: { $0.name == oldName }) {
-                try scene.frames[frameIndex].renameUnit(from: oldName, to: newName)
-            }
+            scene.frames = frames
         } catch {
             bail(error)
             return false
         }
+        guard newName != oldName else { return true }
         let stillHasOld = scene.frames.contains { $0.units.contains { $0.name == oldName } }
         if !stillHasOld, var animation = scene.unitAnimations.removeValue(forKey: oldName) {
             if scene.unitAnimations[newName] != nil {
@@ -1823,11 +1830,7 @@ struct SceneEditorScreen: View {
                         continue
                     }
                     let old = scene.frames[frameIndex].units[index]
-                    if stretch {
-                        try scene.frames[frameIndex].units[index].stretchMove(id: id, destX: destX, destY: destY)
-                    } else {
-                        try scene.frames[frameIndex].units[index].drag(id: id, destX: destX, destY: destY)
-                    }
+                    try scene.frames[frameIndex].units[index].drag(id: id, destX: destX, destY: destY, stretch: stretch)
                     let new = scene.frames[frameIndex].units[index]
                     try carrySlaves(old: old, new: new, frameIndex: frameIndex)
                 }
@@ -1835,7 +1838,7 @@ struct SceneEditorScreen: View {
                 for frameIndex in rearrangeFrames {
                     guard let index = scene.frames[frameIndex].units.firstIndex(where: { $0.name == unitName }),
                           let point = scene.frames[frameIndex].units[index].point(optionalId: id),
-                          !point.isBase, point.stretchable, !point.kinematicStart
+                          PoseKinematics(scene.frames[frameIndex].units[index]).canStretch(point)
                     else {
                         continue
                     }
